@@ -1,0 +1,38 @@
+From dc8e15efb90309d1eb66c173fc47e4a1842bfffb Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Tue, 25 Feb 2025 11:57:50 +0200
+Subject: [PATCH 2/2] fix location mode check in
+ enforceCanAccessScanResultsForWifiScanner()
+
+isLocationModeEnabled() implicitly requires the INTERACT_ACROSS_USERS permission if binder caller is
+running in a background user.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../android/server/wifi/util/WifiPermissionsUtil.java    | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java b/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java
+index 6660387b8e..83637aa7b8 100644
+--- a/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java
++++ b/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java
+@@ -653,8 +653,15 @@ public class WifiPermissionsUtil {
+             return;
+         }
+ 
++        final boolean isLocationModeEnabled;
++        final long token = Binder.clearCallingIdentity();
++        try {
++            isLocationModeEnabled = isLocationModeEnabled();
++        } finally {
++            Binder.restoreCallingIdentity(token);
++        }
+         // Location mode must be enabled
+-        if (!isLocationModeEnabled()) {
++        if (!isLocationModeEnabled) {
+             if (ignoreLocationSettings) {
+                 mLog.w("Request from " + pkgName + " violated location settings");
+             } else {
+-- 
+2.55.0
+

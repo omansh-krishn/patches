@@ -1,0 +1,56 @@
+From 8250b686d2509b41adc9a220aa7565246bdcd51e Mon Sep 17 00:00:00 2001
+From: soupslurpr <92235850+soupslurpr@users.noreply.github.com>
+Date: Sun, 29 Dec 2024 22:58:28 -0800
+Subject: [PATCH 1/2] allow INSTALL_LOCATION_PROVIDER permission to bypass scan
+ results' INTERACT_ACROSS_USERS_FULL permission check
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../server/wifi/util/WifiPermissionsUtil.java | 19 ++++++++++++++++---
+ 1 file changed, 16 insertions(+), 3 deletions(-)
+
+diff --git a/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java b/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java
+index a7e084805b..6660387b8e 100644
+--- a/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java
++++ b/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java
+@@ -614,14 +614,18 @@ public class WifiPermissionsUtil {
+             throw new SecurityException("UID " + uid + " has no wifi scan permission");
+         }
+         // If the User or profile is current, permission is granted
+-        // Otherwise, uid must have INTERACT_ACROSS_USERS_FULL permission.
++        // Otherwise, uid must have INTERACT_ACROSS_USERS_FULL permission or
++        // INSTALL_LOCATION_PROVIDER permission.
+         boolean isCurrentProfile = doesUidBelongToUser(
+                 uid, mWifiPermissionsWrapper.getCurrentUser());
+-        if (!isCurrentProfile && !checkInteractAcrossUsersFull(uid)) {
++        if (!isCurrentProfile && !checkInteractAcrossUsersFull(uid)
++                && !checkInstallLocationProviderPermission(uid)) {
+             if (mVerboseLoggingEnabled) {
+                 Log.v(TAG, "enforceCanAccessScanResults(pkg=" + pkgName + ", uid=" + uid + "): "
+                         + "isCurrentProfile=" + isCurrentProfile
+-                        + ", checkInteractAcrossUsersFull=" + checkInteractAcrossUsersFull(uid));
++                        + ", checkInteractAcrossUsersFull=" + checkInteractAcrossUsersFull(uid)
++                        + ", checkInstallLocationProviderPermission="
++                        + checkInstallLocationProviderPermission(uid));
+             }
+             throw new SecurityException("UID " + uid + " profile not permitted");
+         }
+@@ -924,6 +928,15 @@ public class WifiPermissionsUtil {
+                 == PackageManager.PERMISSION_GRANTED;
+     }
+ 
++    /**
++     * Returns true if the |uid| holds INSTALL_LOCATION_PROVIDER permission.
++     */
++    public boolean checkInstallLocationProviderPermission(int uid) {
++        return mWifiPermissionsWrapper.getUidPermission(
++                android.Manifest.permission.INSTALL_LOCATION_PROVIDER, uid)
++                == PackageManager.PERMISSION_GRANTED;
++    }
++
+     /**
+      * Returns the DevicePolicyManager from context
+      */
+-- 
+2.55.0
+
