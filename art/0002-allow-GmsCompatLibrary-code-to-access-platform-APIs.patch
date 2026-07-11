@@ -1,0 +1,33 @@
+From 0a6147aa065a153015b286fec952eddee66a16e2 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sat, 16 Nov 2024 16:58:25 +0200
+Subject: [PATCH 2/2] allow GmsCompatLibrary code to access platform APIs
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Signed-off-by: Simão Gomes Viana <devel@superboring.dev>
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ runtime/hidden_api.cc | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/runtime/hidden_api.cc b/runtime/hidden_api.cc
+index a20eb66410..d934ae3542 100644
+--- a/runtime/hidden_api.cc
++++ b/runtime/hidden_api.cc
+@@ -222,6 +222,11 @@ static Domain DetermineDomainFromDexLocation(const std::string& dex_location,
+     return dex_domain.value();
+   }
+ 
++  if (dex_location == "/system/app/GmsCompatLib/GmsCompatLib.apk" ||
++          (dex_location.starts_with("/data/app/~~") && dex_location.find("==/app.grapheneos.gmscompat.lib-") != std::string::npos)) {
++      return Domain::kPlatform;
++  }
++
+   if (LocationIsOnSystemFramework(dex_location) || LocationIsOnSystemExtFramework(dex_location)) {
+     return Domain::kPlatform;
+   }
+-- 
+2.55.0
+
