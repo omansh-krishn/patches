@@ -1,0 +1,41 @@
+From b748b8878b6cd8765d25f90a5b4ced59e3edf95e Mon Sep 17 00:00:00 2001
+From: Danny Lin <danny@kdrag0n.dev>
+Date: Tue, 5 Oct 2021 18:42:40 -0700
+Subject: [PATCH 1/2] gmscompat: Add ConnectivityManager hook for baseline
+ compatibility
+
+This is part of GmsCompat's baseline compatibility for unprivileged
+Google Play Services.
+
+Change-Id: I3e87706f1f3b87c0af9d00f6ce92144469596f8c
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ framework/src/android/net/ConnectivityManager.java | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/framework/src/android/net/ConnectivityManager.java b/framework/src/android/net/ConnectivityManager.java
+index 1a07d33f07..35df72a413 100644
+--- a/framework/src/android/net/ConnectivityManager.java
++++ b/framework/src/android/net/ConnectivityManager.java
+@@ -41,6 +41,7 @@ import android.annotation.SystemApi;
+ import android.annotation.SystemService;
+ import android.app.PendingIntent;
+ import android.app.admin.DevicePolicyManager;
++import android.app.compat.gms.GmsCompat;
+ import android.compat.annotation.UnsupportedAppUsage;
+ import android.content.ComponentName;
+ import android.content.Context;
+@@ -3151,6 +3152,10 @@ public class ConnectivityManager {
+     @RequiresPermission(anyOf = {android.Manifest.permission.TETHER_PRIVILEGED,
+             android.Manifest.permission.WRITE_SETTINGS})
+     public boolean isTetheringSupported() {
++        if (GmsCompat.isEnabled()) {
++            return false;
++        }
++
+         return getTetheringManager().isTetheringSupported();
+     }
+ 
+-- 
+2.55.0
+
