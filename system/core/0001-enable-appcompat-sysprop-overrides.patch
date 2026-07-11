@@ -1,0 +1,32 @@
+From 58fea0f118a2a13c7f14d859a296d0dfd501d656 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Fri, 24 Jan 2025 23:38:18 +0200
+Subject: [PATCH] enable appcompat sysprop overrides
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ init/property_service.cpp | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/init/property_service.cpp b/init/property_service.cpp
+index 3eea1e0e1..d5a6fad7c 100644
+--- a/init/property_service.cpp
++++ b/init/property_service.cpp
+@@ -1469,14 +1469,12 @@ void CreateSerializedPropertyInfo() {
+     }
+     selinux_android_restorecon(PROP_TREE_FILE, 0);
+ 
+-#ifdef WRITE_APPCOMPAT_OVERRIDE_SYSTEM_PROPERTIES
+     mkdir(APPCOMPAT_OVERRIDE_PROP_FOLDERNAME, S_IRWXU | S_IXGRP | S_IXOTH);
+     if (!WriteStringToFile(serialized_contexts, APPCOMPAT_OVERRIDE_PROP_TREE_FILE, 0444, 0, 0,
+                            false)) {
+         PLOG(ERROR) << "Unable to write appcompat override property infos to file";
+     }
+     selinux_android_restorecon(APPCOMPAT_OVERRIDE_PROP_TREE_FILE, 0);
+-#endif
+ }
+ 
+ static void ExportKernelBootProps() {
+-- 
+2.55.0
+
