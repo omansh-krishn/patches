@@ -1,0 +1,32 @@
+From 47a5950297ff1505b2063c1ebbf9ca9371975670 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Thu, 8 Jan 2026 12:37:12 +0000
+Subject: [PATCH 4/4] extend privileged Android Auto perm to
+ A2dpService.setConnectionPolicy()
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../src/com/android/bluetooth/a2dp/A2dpServiceBinder.java  | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/android/app/src/com/android/bluetooth/a2dp/A2dpServiceBinder.java b/android/app/src/com/android/bluetooth/a2dp/A2dpServiceBinder.java
+index 24a7c1ca36..cfaaa7b820 100644
+--- a/android/app/src/com/android/bluetooth/a2dp/A2dpServiceBinder.java
++++ b/android/app/src/com/android/bluetooth/a2dp/A2dpServiceBinder.java
+@@ -163,7 +163,12 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
+             return false;
+         }
+ 
+-        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
++        try {
++            service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
++        } catch (SecurityException e) {
++            Utils.enforceBluetoothPrivilegedAndroidAutoOrThrow(service, e);
++        }
++
+         return service.setConnectionPolicy(device, connectionPolicy);
+     }
+ 
+-- 
+2.55.0
+
