@@ -1,0 +1,41 @@
+From 92d2694cb136f47b5dd08c8363b20c0a14758d0f Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Fri, 23 Feb 2024 16:49:31 +0200
+Subject: [PATCH 3/5] add API for enabling Java DCL checks
+
+Its implementation is in native ART code.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ api/module-lib-current.txt                      | 1 +
+ dalvik/src/main/java/dalvik/system/DexFile.java | 4 ++++
+ 2 files changed, 5 insertions(+)
+
+diff --git a/api/module-lib-current.txt b/api/module-lib-current.txt
+index a41fbe2a9b3..4539985b8d0 100644
+--- a/api/module-lib-current.txt
++++ b/api/module-lib-current.txt
+@@ -226,6 +226,7 @@ package dalvik.system {
+   }
+ 
+   public final class DexFile {
++    method public static void enableDynCodeLoadingChecks(int);
+     method @Deprecated @NonNull public static dalvik.system.DexFile.OptimizationInfo getDexFileOptimizationInfo(@NonNull String, @NonNull String) throws java.io.FileNotFoundException;
+     method @Nullable public static String[] getDexFileOutputPaths(@NonNull String, @NonNull String) throws java.io.FileNotFoundException;
+     method @Deprecated public static int getDexOptNeeded(@NonNull String, @NonNull String, @NonNull String, @Nullable String, boolean, boolean) throws java.io.FileNotFoundException, java.io.IOException;
+diff --git a/dalvik/src/main/java/dalvik/system/DexFile.java b/dalvik/src/main/java/dalvik/system/DexFile.java
+index 039767941e6..0535cbac8aa 100644
+--- a/dalvik/src/main/java/dalvik/system/DexFile.java
++++ b/dalvik/src/main/java/dalvik/system/DexFile.java
+@@ -797,4 +797,8 @@ public final class DexFile {
+     }
+ 
+     private static native long getStaticSizeOfDexFile(Object cookie);
++
++    /** @hide */
++    @SystemApi(client = MODULE_LIBRARIES)
++    public static native void enableDynCodeLoadingChecks(int flags);
+ }
+-- 
+2.55.0
+
