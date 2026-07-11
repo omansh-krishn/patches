@@ -1,0 +1,25 @@
+From c141b8f57feeda97054851de563820e54094de21 Mon Sep 17 00:00:00 2001
+From: flawedworld <flawedworld@flawed.world>
+Date: Fri, 3 Jun 2022 16:41:33 +0100
+Subject: [PATCH 2/3] disable unused vzwomatrigger_app domain
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ private/seapp_contexts | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/private/seapp_contexts b/private/seapp_contexts
+index 5dde0368f..b96d47178 100644
+--- a/private/seapp_contexts
++++ b/private/seapp_contexts
+@@ -195,7 +195,6 @@ user=_app seinfo=media isPrivApp=true name=com.android.providers.media.module:*
+ user=_app isPrivApp=true name=com.google.android.providers.media.module domain=mediaprovider_app type=privapp_data_file levelFrom=all
+ user=_app isPrivApp=true name=com.google.android.providers.media.module:* domain=mediaprovider_app type=privapp_data_file levelFrom=all
+ user=_app seinfo=platform isPrivApp=true name=com.android.permissioncontroller domain=permissioncontroller_app type=privapp_data_file levelFrom=all
+-user=_app isPrivApp=true name=com.android.vzwomatrigger domain=vzwomatrigger_app type=privapp_data_file levelFrom=all
+ user=_app isPrivApp=true name=com.android.rkpdapp domain=rkpdapp type=privapp_data_file levelFrom=all
+ user=_app isPrivApp=true name=com.google.android.rkpdapp domain=rkpdapp type=privapp_data_file levelFrom=all
+ user=_app minTargetSdkVersion=34 domain=untrusted_app type=app_data_file levelFrom=all
+-- 
+2.55.0
+

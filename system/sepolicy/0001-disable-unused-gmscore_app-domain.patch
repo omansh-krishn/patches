@@ -1,0 +1,28 @@
+From aa52d906270f79870b74b38b54a0c48b0e4f98a5 Mon Sep 17 00:00:00 2001
+From: Daniel Micay <danielmicay@gmail.com>
+Date: Mon, 14 Sep 2020 23:59:13 -0400
+Subject: [PATCH 1/3] disable unused gmscore_app domain
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ private/seapp_contexts | 4 ----
+ 1 file changed, 4 deletions(-)
+
+diff --git a/private/seapp_contexts b/private/seapp_contexts
+index a6e829dd2..5dde0368f 100644
+--- a/private/seapp_contexts
++++ b/private/seapp_contexts
+@@ -198,10 +198,6 @@ user=_app seinfo=platform isPrivApp=true name=com.android.permissioncontroller d
+ user=_app isPrivApp=true name=com.android.vzwomatrigger domain=vzwomatrigger_app type=privapp_data_file levelFrom=all
+ user=_app isPrivApp=true name=com.android.rkpdapp domain=rkpdapp type=privapp_data_file levelFrom=all
+ user=_app isPrivApp=true name=com.google.android.rkpdapp domain=rkpdapp type=privapp_data_file levelFrom=all
+-user=_app isPrivApp=true name=com.google.android.gms domain=gmscore_app type=privapp_data_file levelFrom=user
+-user=_app isPrivApp=true name=com.google.android.gms.* domain=gmscore_app type=privapp_data_file levelFrom=user
+-user=_app isPrivApp=true name=com.google.android.gms:* domain=gmscore_app type=privapp_data_file levelFrom=user
+-user=_app isPrivApp=true name=com.google.android.gsf domain=gmscore_app type=privapp_data_file levelFrom=user
+ user=_app minTargetSdkVersion=34 domain=untrusted_app type=app_data_file levelFrom=all
+ user=_app minTargetSdkVersion=32 domain=untrusted_app_32 type=app_data_file levelFrom=all
+ user=_app minTargetSdkVersion=30 domain=untrusted_app_30 type=app_data_file levelFrom=all
+-- 
+2.55.0
+
