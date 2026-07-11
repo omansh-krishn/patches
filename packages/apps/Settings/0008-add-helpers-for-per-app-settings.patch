@@ -1,0 +1,46 @@
+From dd4a97a542af73fa21d58d17e135326dfdd662b8 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Fri, 29 Sep 2023 09:46:29 +0300
+Subject: [PATCH 08/12] add helpers for per-app settings
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ res/values/strings_ext.xml                     |  2 ++
+ src/com/android/settings/ext/AppPrefUtils.java | 14 ++++++++++++++
+ 2 files changed, 16 insertions(+)
+ create mode 100644 src/com/android/settings/ext/AppPrefUtils.java
+
+diff --git a/res/values/strings_ext.xml b/res/values/strings_ext.xml
+index 8050dffbc4b..5c376975b4a 100644
+--- a/res/values/strings_ext.xml
++++ b/res/values/strings_ext.xml
+@@ -7,4 +7,6 @@
+ 
+     <string name="sandboxed_google_play">Sandboxed Google Play</string>
+     <string name="sandboxed_google_play_work_profile">Sandboxed Google Play (work profile)</string>
++
++    <string name="app_exploit_protection_default_value_warning">"Warning: enabling this setting might cause some apps to stop working.</string>
+ </resources>
+diff --git a/src/com/android/settings/ext/AppPrefUtils.java b/src/com/android/settings/ext/AppPrefUtils.java
+new file mode 100644
+index 00000000000..3ae426bf36f
+--- /dev/null
++++ b/src/com/android/settings/ext/AppPrefUtils.java
+@@ -0,0 +1,14 @@
++package com.android.settings.ext;
++
++import android.content.Context;
++
++import com.android.settings.R;
++
++import androidx.annotation.StringRes;
++
++public class AppPrefUtils {
++
++    public static String getFooterForDefaultHardeningSetting(Context ctx, @StringRes int baseText) {
++        return ctx.getString(R.string.app_exploit_protection_default_value_warning) + "\n\n" + ctx.getString(baseText);
++    }
++}
+-- 
+2.55.0
+

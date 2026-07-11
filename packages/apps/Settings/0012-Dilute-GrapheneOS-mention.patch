@@ -1,0 +1,34 @@
+From ee0ddac3fc8f5bbb81f30186d6867234e55d2f55 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Sim=C3=A3o=20Gomes=20Viana?= <devel@superboring.dev>
+Date: Fri, 1 Aug 2025 18:13:15 +0200
+Subject: [PATCH 12/12] Dilute GrapheneOS mention
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+We are not GrapheneOS and while we appreciate their work on this we
+don't want our users to complain about our potential bugs to GrapheneOS
+so keep this at a minimum.
+
+Signed-off-by: Simão Gomes Viana <devel@superboring.dev>
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ res/values/strings_ext.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/res/values/strings_ext.xml b/res/values/strings_ext.xml
+index 24687a1e688..ebb7a3d72b6 100644
+--- a/res/values/strings_ext.xml
++++ b/res/values/strings_ext.xml
+@@ -11,7 +11,7 @@
+     <string name="app_exploit_protection_default_value_warning">"Warning: enabling this setting might cause some apps to stop working.</string>
+ 
+     <string name="app_play_integrity_api">Play Integrity API</string>
+-    <string name="app_play_integrity_top_intro">The Play Integrity API allows services to verify properties of a device through their app. Most services check for the device or strong integrity level which requires having the unmodified stock OS on a device licensing Google Mobile Services. Not every app using it will ban using GrapheneOS. GrapheneOS passes the basic integrity level and the miscellaneous checks for licensing, Play Protect, etc. work fine. We recommend leaving feedback for apps using it to ban GrapheneOS asking them to stop banning using a much more secure OS. Apps can use the standard Android hardware attestation API to verify the hardware, OS and app with GrapheneOS.</string>
++    <string name="app_play_integrity_top_intro">The Play Integrity API allows services to verify properties of a device through their app. Most services check for the device or strong integrity level which requires having the unmodified stock OS on a device licensing Google Mobile Services. Not every app using it will ban using a custom OS. This custom OS passes the basic integrity level and the miscellaneous checks for licensing, Play Protect, etc. work fine. We recommend leaving feedback for apps using it to ban custom AOSP-based operating systems like GrapheneOS asking them to stop banning using a much more secure OS.</string>
+     <string name="app_play_integrity_contact_app_developer">Contact app developer</string>
+     <string name="app_play_integrity_show_usage_notifications">Show usage notifications</string>
+     <string name="app_play_integrity_block_usage_attempts">Block usage attempts</string>
+-- 
+2.55.0
+
