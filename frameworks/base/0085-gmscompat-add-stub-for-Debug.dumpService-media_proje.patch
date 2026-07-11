@@ -1,0 +1,58 @@
+From d203e78b6357f6c8a4fd55a9b84115993ef91ebe Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Wed, 3 Sep 2025 10:42:15 +0300
+Subject: [PATCH 085/112] gmscompat: add stub for
+ Debug.dumpService("media_projection")
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/java/android/os/Debug.java | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/core/java/android/os/Debug.java b/core/java/android/os/Debug.java
+index 8ee45d41d391..708929ac439f 100644
+--- a/core/java/android/os/Debug.java
++++ b/core/java/android/os/Debug.java
+@@ -20,6 +20,7 @@ import android.annotation.FlaggedApi;
+ import android.annotation.NonNull;
+ import android.annotation.Nullable;
+ import android.app.AppGlobals;
++import android.app.compat.gms.GmsCompat;
+ import android.compat.annotation.UnsupportedAppUsage;
+ import android.content.Context;
+ import android.graphics.Bitmap;
+@@ -50,6 +51,7 @@ import java.lang.annotation.RetentionPolicy;
+ import java.lang.annotation.Target;
+ import java.lang.reflect.Field;
+ import java.lang.reflect.Modifier;
++import java.util.Arrays;
+ import java.util.HashMap;
+ import java.util.List;
+ import java.util.Map;
+@@ -2682,6 +2684,23 @@ public final class Debug
+             return false;
+         }
+ 
++        if (GmsCompat.isEnabled()) {
++            Log.d(TAG, "GmsCompat: dumpService() called for " + name + " service, args: " + Arrays.toString(args));
++            if ("media_projection".equals(name)) {
++                try (var os = new FileOutputStream(fd)) {
++                    os.write(("""
++                            MEDIA PROJECTION MANAGER (dumpsys media_projection)
++                            Media Projection:\s
++                            null
++                            """).getBytes());
++                    return true;
++                } catch (IOException e) {
++                    Log.e(TAG, "", e);
++                    return false;
++                }
++            }
++        }
++
+         try {
+             service.dump(fd, args);
+             return true;
+-- 
+2.55.0
+

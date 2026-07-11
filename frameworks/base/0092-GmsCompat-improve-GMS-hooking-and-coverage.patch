@@ -1,0 +1,37 @@
+From d4520bfb21a29f32789e79eaea637c9b55337632 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Sim=C3=A3o=20Gomes=20Viana?= <devel@superboring.dev>
+Date: Mon, 18 Aug 2025 01:20:13 +0200
+Subject: [PATCH 092/112] GmsCompat: improve GMS hooking and coverage
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Signed-off-by: Simão Gomes Viana <devel@superboring.dev>
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/java/android/app/Instrumentation.java | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/core/java/android/app/Instrumentation.java b/core/java/android/app/Instrumentation.java
+index 4e9a422adcc0..76f3fe3a1e26 100644
+--- a/core/java/android/app/Instrumentation.java
++++ b/core/java/android/app/Instrumentation.java
+@@ -1385,7 +1385,14 @@ public class Instrumentation {
+     static public Application newApplication(Class<?> clazz, Context context)
+             throws InstantiationException, IllegalAccessException, 
+             ClassNotFoundException {
+-        Application app = (Application)clazz.newInstance();
++        GmsCompat.maybeEnable(context);
++        final Application app;
++        if (GmsCompat.isInGmsCompatProcess()) {
++            // GmsCompat process should never run app's code
++            app = new Application();
++        } else {
++            app = (Application)clazz.newInstance();
++        }
+         app.attach(context);
+         return app;
+     }
+-- 
+2.55.0
+

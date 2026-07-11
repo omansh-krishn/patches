@@ -1,0 +1,37 @@
+From 61aa7121fcb11b2884493f67ed59c53fd4cb0db4 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Thu, 22 Jun 2023 11:18:53 +0300
+Subject: [PATCH 014/112] filter out non-system packages from
+ getLocationBypassPackages() result
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ telephony/common/android/telephony/LocationAccessPolicy.java | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/telephony/common/android/telephony/LocationAccessPolicy.java b/telephony/common/android/telephony/LocationAccessPolicy.java
+index b8b8a2160bd9..698399c9a12e 100644
+--- a/telephony/common/android/telephony/LocationAccessPolicy.java
++++ b/telephony/common/android/telephony/LocationAccessPolicy.java
+@@ -30,6 +30,7 @@ import android.os.Build;
+ import android.os.Process;
+ import android.os.UserHandle;
+ import android.util.Log;
++import android.util.PackageUtils;
+ import android.widget.Toast;
+ 
+ import com.android.internal.telephony.TelephonyPermissions;
+@@ -394,8 +395,9 @@ public final class LocationAccessPolicy {
+      * @return An array of packages that are always allowed to access location.
+      */
+     public static @NonNull String[] getLocationBypassPackages(@NonNull Context context) {
+-        return context.getResources().getStringArray(
++        String[] arr = context.getResources().getStringArray(
+                 com.android.internal.R.array.config_serviceStateLocationAllowedPackages);
++        return PackageUtils.filterNonSystemPackages(context, arr);
+     }
+ 
+     private static boolean checkInteractAcrossUsersFull(
+-- 
+2.55.0
+

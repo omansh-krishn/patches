@@ -1,0 +1,67 @@
+From b1cbd22e2693f8b416dac8d146cdbbd130f09f2b Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Fri, 26 Sep 2025 20:30:03 +0300
+Subject: [PATCH 087/112] PackageExt: add Bugle (Google Messages) ids
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/java/android/ext/PackageId.java                     | 3 +++
+ .../core/java/com/android/server/pm/ext/PackageExt.java  | 9 +++++++++
+ .../java/com/android/server/pm/ext/PackageExtInit.java   | 2 ++
+ 3 files changed, 14 insertions(+)
+
+diff --git a/core/java/android/ext/PackageId.java b/core/java/android/ext/PackageId.java
+index 2db9922539c5..7bd6c61f3df6 100644
+--- a/core/java/android/ext/PackageId.java
++++ b/core/java/android/ext/PackageId.java
+@@ -51,4 +51,7 @@ public interface PackageId {
+ 
+     String PIXEL_HEALTH_NAME = "com.google.android.apps.pixel.health";
+     int PIXEL_HEALTH = 13;
++
++    /** @hide */ String BUGLE_NAME = "com.google.android.apps.messaging";
++    /** @hide */ int BUGLE = 14;
+ }
+diff --git a/services/core/java/com/android/server/pm/ext/PackageExt.java b/services/core/java/com/android/server/pm/ext/PackageExt.java
+index ec6fd64b4de4..651201f1256e 100644
+--- a/services/core/java/com/android/server/pm/ext/PackageExt.java
++++ b/services/core/java/com/android/server/pm/ext/PackageExt.java
+@@ -9,6 +9,7 @@ import com.android.internal.pm.parsing.pkg.PackageImpl;
+ import com.android.server.ext.AppCompatConf;
+ import com.android.server.os.nano.AppCompatProtos;
+ import com.android.server.pm.pkg.AndroidPackage;
++import com.android.server.pm.pkg.PackageState;
+ 
+ public class PackageExt implements PackageExtIface {
+     public static final PackageExt DEFAULT = new PackageExt(PackageId.UNKNOWN, 0);
+@@ -26,6 +27,14 @@ public class PackageExt implements PackageExtIface {
+         return DEFAULT;
+     }
+ 
++    public static PackageExt get(PackageState pkgState) {
++        AndroidPackage pkg = pkgState.getAndroidPackage();
++        if (pkg == null) {
++            return DEFAULT;
++        }
++        return get(pkg);
++    }
++
+     public PackageExt(int packageId, int flags) {
+         this.packageId = packageId;
+         this.flags = flags;
+diff --git a/services/core/java/com/android/server/pm/ext/PackageExtInit.java b/services/core/java/com/android/server/pm/ext/PackageExtInit.java
+index 7f493a70cd11..256c3c815101 100644
+--- a/services/core/java/com/android/server/pm/ext/PackageExtInit.java
++++ b/services/core/java/com/android/server/pm/ext/PackageExtInit.java
+@@ -100,6 +100,8 @@ public class PackageExtInit implements ParsingPackageUtils.PackageExtInitIface {
+                     "7ce83c1b71f3d572fed04c8d40c5cb10ff75e6d87d9df6fbd53f0468c2905053");
+             case PIXEL_HEALTH_NAME -> validate(PIXEL_HEALTH, 2224L,
+                     "295499d8d0e93b7ed64f90e8cddffc12e3be23d8806f54e05d1abf415c37f5ba");
++            case BUGLE_NAME -> validate(BUGLE, 273168063L,
++                    "f7e73d4edc2b7f55eecd3f898d3cca7da9cbbf51694eba14f816e2eccf015035");
+ 
+             default -> PackageId.UNKNOWN;
+         };
+-- 
+2.55.0
+

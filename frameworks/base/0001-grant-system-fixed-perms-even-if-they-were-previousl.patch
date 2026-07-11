@@ -1,0 +1,31 @@
+From 06fc5028e0acaa9871e8273fd55e18ac46828268 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sun, 12 Jan 2025 14:23:54 +0200
+Subject: [PATCH 001/112] grant system-fixed perms even if they were previously
+ revoked by user
+
+This is needed for changing permission pre-grant type from regular to fixed, otherwise permission
+state won't be changed if permission was manually revoked by the user.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../server/pm/permission/DefaultPermissionGrantPolicy.java     | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/services/core/java/com/android/server/pm/permission/DefaultPermissionGrantPolicy.java b/services/core/java/com/android/server/pm/permission/DefaultPermissionGrantPolicy.java
+index b4f79f6f599e..5684676f7784 100644
+--- a/services/core/java/com/android/server/pm/permission/DefaultPermissionGrantPolicy.java
++++ b/services/core/java/com/android/server/pm/permission/DefaultPermissionGrantPolicy.java
+@@ -1406,8 +1406,7 @@ final class DefaultPermissionGrantPolicy {
+                 // Unless the caller wants to override user choices. The override is
+                 // to make sure we can grant the needed permission to the default
+                 // sms and phone apps after the user chooses this in the UI.
+-                if (!isFixedOrUserSet(flags) || ignoreSystemPackage
+-                        || changingGrantForSystemFixed) {
++                if (!isFixedOrUserSet(flags) || ignoreSystemPackage || systemFixed) {
+                     // Never clobber policy fixed permissions.
+                     // We must allow the grant of a system-fixed permission because
+                     // system-fixed is sticky, but the permission itself may be revoked.
+-- 
+2.55.0
+

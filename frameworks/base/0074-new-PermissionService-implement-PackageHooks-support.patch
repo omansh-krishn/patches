@@ -1,0 +1,103 @@
+From 3f7d57aa540ff33ac9a4fcc9422327394fad3e29 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sat, 10 Aug 2024 18:05:48 +0300
+Subject: [PATCH 074/112] new PermissionService: implement PackageHooks support
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../permission/AppIdPermissionPolicy.kt       | 46 ++++++++++++++++---
+ .../access/permission/PermissionService.kt    |  7 +++
+ 2 files changed, 46 insertions(+), 7 deletions(-)
+
+diff --git a/services/permission/java/com/android/server/permission/access/permission/AppIdPermissionPolicy.kt b/services/permission/java/com/android/server/permission/access/permission/AppIdPermissionPolicy.kt
+index 685bcaa84eee..3e91d82b6cdb 100644
+--- a/services/permission/java/com/android/server/permission/access/permission/AppIdPermissionPolicy.kt
++++ b/services/permission/java/com/android/server/permission/access/permission/AppIdPermissionPolicy.kt
+@@ -44,6 +44,8 @@ import com.android.server.permission.access.util.hasAnyBit
+ import com.android.server.permission.access.util.hasBits
+ import com.android.server.permission.access.util.isInternal
+ import com.android.server.pm.KnownPackages
++import com.android.server.pm.ext.PackageExt
++import com.android.server.pm.ext.PackageHooks
+ import com.android.server.pm.parsing.PackageInfoUtils
+ import com.android.server.pm.pkg.AndroidPackage
+ import com.android.server.pm.pkg.PackageState
+@@ -946,13 +948,43 @@ class AppIdPermissionPolicy : SchemePolicy() {
+         userId: Int,
+         installedPackageState: PackageState?,
+     ) {
+-        packageState.androidPackage?.requestedPermissions?.forEach { permissionName ->
+-            evaluatePermissionState(
+-                packageState.appId,
+-                userId,
+-                permissionName,
+-                installedPackageState,
+-            )
++        val androidPackage = packageState.androidPackage
++        if (androidPackage != null) {
++            val pkgHooks = PackageExt.get(androidPackage).hooks()
++            androidPackage.requestedPermissions.forEach { permissionName ->
++                val appId = packageState.appId
++                evaluatePermissionState(
++                    appId,
++                    userId,
++                    permissionName,
++                    installedPackageState,
++                )
++
++                val override = pkgHooks.overridePermissionState(permissionName, userId)
++                var flags = -1
++                if (override == PackageHooks.PERMISSION_OVERRIDE_GRANT) {
++                    flags = PermissionFlags.SYSTEM_FIXED or PermissionFlags.RUNTIME_GRANTED
++                } else if (override == PackageHooks.PERMISSION_OVERRIDE_REVOKE) {
++                    if (!getPermissionFlags(appId, userId, permissionName).hasBits(PermissionFlags.USER_SET)) {
++                        flags = 0
++                    }
++                }
++
++                if (flags != -1) {
++                    val mask = PermissionFlags.ROLE or
++                            PermissionFlags.RUNTIME_GRANTED or
++                            PermissionFlags.USER_SET or
++                            PermissionFlags.USER_FIXED or
++                            PermissionFlags.POLICY_FIXED or
++                            PermissionFlags.SYSTEM_FIXED or
++                            PermissionFlags.PREGRANT or
++                            PermissionFlags.LEGACY_GRANTED or
++                            PermissionFlags.APP_OP_REVOKED or
++                            PermissionFlags.ONE_TIME or
++                            PermissionFlags.HIBERNATION
++                    updatePermissionFlags(appId, userId, permissionName, mask, flags)
++                }
++            }
+         }
+     }
+ 
+diff --git a/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt b/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
+index 4ece72dc0487..3aaacc113b4f 100644
+--- a/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
++++ b/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
+@@ -92,6 +92,8 @@ import com.android.server.pm.PackageManagerService
+ import com.android.server.pm.PackageMetrics
+ import com.android.server.pm.UserManagerInternal
+ import com.android.server.pm.UserManagerService
++import com.android.server.pm.ext.PackageExt
++import com.android.server.pm.ext.PackageHooks
+ import com.android.server.pm.permission.LegacyPermission
+ import com.android.server.pm.permission.LegacyPermissionSettings
+ import com.android.server.pm.permission.LegacyPermissionState
+@@ -889,6 +891,11 @@ class PermissionService(private val service: AccessCheckingService) :
+                     permissionName, packageName, userId)) {
+                 return
+             }
++        } else {
++            if (PackageExt.get(androidPackage).hooks().overridePermissionState(
++                    permissionName, userId) == PackageHooks.PERMISSION_OVERRIDE_GRANT) {
++                throw IllegalArgumentException("$permissionName is granted by PackageHooks for $packageName")
++            }
+         }
+ 
+         service.mutateState {
+-- 
+2.55.0
+

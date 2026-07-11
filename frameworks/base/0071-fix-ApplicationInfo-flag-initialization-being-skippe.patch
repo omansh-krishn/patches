@@ -1,0 +1,26 @@
+From da3cda156cc97df8de6fafdab151308d1bc14ca9 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Thu, 13 Jun 2024 18:03:51 +0300
+Subject: [PATCH 071/112] fix ApplicationInfo flag initialization being skipped
+ in some cases
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/java/com/android/internal/pm/parsing/pkg/PackageImpl.java | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/core/java/com/android/internal/pm/parsing/pkg/PackageImpl.java b/core/java/com/android/internal/pm/parsing/pkg/PackageImpl.java
+index 34224eaefdaa..188ee0ec7c4d 100644
+--- a/core/java/com/android/internal/pm/parsing/pkg/PackageImpl.java
++++ b/core/java/com/android/internal/pm/parsing/pkg/PackageImpl.java
+@@ -2801,6 +2801,7 @@ public class PackageImpl implements ParsedPackage, AndroidPackageInternal,
+     @Override
+     public PackageImpl hideAsParsed() {
+         assignDerivedFields();
++        assignDerivedFields2();
+         return this;
+     }
+ 
+-- 
+2.55.0
+

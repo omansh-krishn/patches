@@ -1,0 +1,33 @@
+From c130030c06002f5ae3263522498b0dab7ea15cd9 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Tue, 8 Oct 2024 16:30:22 +0300
+Subject: [PATCH 040/112] don't block reading ANR stack traces file via Unix
+ file permissions
+
+Access to these files is controlled by their SELinux policy. They are labeled as anr_data_file.
+
+Enforcing additional read restrictions for ANR stack traces files through Unix permissions prevented
+LogViewer app from accessing them, since it doesn't run as the highly privileged UID 1000
+(android.uid.system) which owns these files.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../core/java/com/android/server/am/StackTracesDumpHelper.java  | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/services/core/java/com/android/server/am/StackTracesDumpHelper.java b/services/core/java/com/android/server/am/StackTracesDumpHelper.java
+index 97a773fd699f..ecfcb7d7a717 100644
+--- a/services/core/java/com/android/server/am/StackTracesDumpHelper.java
++++ b/services/core/java/com/android/server/am/StackTracesDumpHelper.java
+@@ -544,7 +544,7 @@ public class StackTracesDumpHelper {
+         final File anrFile = new File(tracesDir, ANR_FILE_PREFIX + formattedDate);
+ 
+         if (anrFile.createNewFile()) {
+-            FileUtils.setPermissions(anrFile.getAbsolutePath(), 0600, -1, -1); // -rw-------
++            FileUtils.setPermissions(anrFile.getAbsolutePath(), 0644, -1, -1); // -rw-r--r--
+             return anrFile;
+         } else {
+             throw new IOException("Unable to create ANR dump file: createNewFile failed");
+-- 
+2.55.0
+

@@ -1,0 +1,29 @@
+From a8ba21cfba9012b24af3f58049587b2ea9c2b2a2 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Thu, 5 Oct 2023 22:52:38 +0300
+Subject: [PATCH 035/112] sscopes: temp: disable incomplete handling of
+ READ_MEDIA_VISUAL_USER_SELECTED
+
+Treat it same way other storage perms are treated for now.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/java/com/android/internal/app/StorageScopesAppHooks.java | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/core/java/com/android/internal/app/StorageScopesAppHooks.java b/core/java/com/android/internal/app/StorageScopesAppHooks.java
+index 717f249f0cf3..6864603c3d79 100644
+--- a/core/java/com/android/internal/app/StorageScopesAppHooks.java
++++ b/core/java/com/android/internal/app/StorageScopesAppHooks.java
+@@ -57,7 +57,7 @@ public class StorageScopesAppHooks {
+                 case DerivedPackageFlag.HAS_READ_MEDIA_AUDIO_DECLARATION:
+                 case DerivedPackageFlag.HAS_READ_MEDIA_VIDEO_DECLARATION:
+                     // see https://developer.android.com/about/versions/14/changes/partial-photo-video-access
+-                    return true;
++                    return false;
+             }
+         }
+ 
+-- 
+2.55.0
+

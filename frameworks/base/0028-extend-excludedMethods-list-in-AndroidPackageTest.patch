@@ -1,0 +1,26 @@
+From 55de7785aaabea0a861b24b8f3be8fa8c79c5ab8 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sun, 2 Jun 2024 14:50:57 +0300
+Subject: [PATCH 028/112] extend excludedMethods list in AndroidPackageTest
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../server/pm/test/parsing/parcelling/AndroidPackageTest.kt     | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/services/tests/PackageManagerServiceTests/unit/src/com/android/server/pm/test/parsing/parcelling/AndroidPackageTest.kt b/services/tests/PackageManagerServiceTests/unit/src/com/android/server/pm/test/parsing/parcelling/AndroidPackageTest.kt
+index 3a487a406962..393b371b2435 100644
+--- a/services/tests/PackageManagerServiceTests/unit/src/com/android/server/pm/test/parsing/parcelling/AndroidPackageTest.kt
++++ b/services/tests/PackageManagerServiceTests/unit/src/com/android/server/pm/test/parsing/parcelling/AndroidPackageTest.kt
+@@ -72,6 +72,8 @@ class AndroidPackageTest : ParcelableComponentTest(AndroidPackage::class, Packag
+ 
+     override val excludedMethods = listOf(
+         // Internal methods
++        "initPackageParsingHooks", "getPackageParsingHooks",
++        "setPackageExt", "ext",
+         "toAppInfoToString",
+         "toAppInfoWithoutState",
+         "toAppInfoWithoutStateWithoutFlags",
+-- 
+2.55.0
+

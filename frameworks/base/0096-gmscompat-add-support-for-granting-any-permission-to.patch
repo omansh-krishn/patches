@@ -1,0 +1,61 @@
+From a83eb148d7774fa95ec0e277296a7902ce04ee8c Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Mon, 20 Oct 2025 22:53:06 +0300
+Subject: [PATCH 096/112] gmscompat: add support for granting any permission to
+ GmsCore on dev builds
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../com/android/server/pm/ext/GmsCoreHooks.java  | 16 +++++++++++++++-
+ .../server/pm/ext/PackageHooksRegistry.java      |  1 +
+ 2 files changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/services/core/java/com/android/server/pm/ext/GmsCoreHooks.java b/services/core/java/com/android/server/pm/ext/GmsCoreHooks.java
+index 9b0e19b55d7a..db20a6532dc0 100644
+--- a/services/core/java/com/android/server/pm/ext/GmsCoreHooks.java
++++ b/services/core/java/com/android/server/pm/ext/GmsCoreHooks.java
+@@ -2,6 +2,7 @@ package com.android.server.pm.ext;
+ 
+ import android.Manifest;
+ import android.content.pm.ServiceInfo;
++import android.os.SystemProperties;
+ import android.service.credentials.CredentialProviderService;
+ 
+ import com.android.internal.gmscompat.GmcMediaProjectionService;
+@@ -16,7 +17,20 @@ import com.android.internal.pm.pkg.parsing.ParsingPackage;
+ import java.util.Collections;
+ import java.util.List;
+ 
+-class GmsCoreHooks {
++class GmsCoreHooks extends PackageHooks {
++
++    @Override
++    public int overridePermissionState(String permission, int userId) {
++        if (android.os.Build.IS_ENG) {
++            if (SystemProperties.getBoolean("sys.gmscore_grant." + permission, false)) {
++                return PERMISSION_OVERRIDE_GRANT;
++            }
++            if (SystemProperties.getBoolean("sys.gmscore_revoke." + permission, false)) {
++                return PERMISSION_OVERRIDE_REVOKE;
++            }
++        }
++        return NO_PERMISSION_OVERRIDE;
++    }
+ 
+     static class ParsingHooks extends GmsCompatPkgParsingHooks {
+ 
+diff --git a/services/core/java/com/android/server/pm/ext/PackageHooksRegistry.java b/services/core/java/com/android/server/pm/ext/PackageHooksRegistry.java
+index 1af7493abfe5..b2eef2d15e22 100644
+--- a/services/core/java/com/android/server/pm/ext/PackageHooksRegistry.java
++++ b/services/core/java/com/android/server/pm/ext/PackageHooksRegistry.java
+@@ -22,6 +22,7 @@ public class PackageHooksRegistry {
+         return switch (packageId) {
+             case PackageId.G_CARRIER_SETTINGS -> new GCarrierSettingsHooks();
+             case PackageId.ANDROID_AUTO -> new AndroidAutoHooks();
++            case PackageId.GMS_CORE -> new GmsCoreHooks();
+             default -> PackageHooks.DEFAULT;
+         };
+     }
+-- 
+2.55.0
+

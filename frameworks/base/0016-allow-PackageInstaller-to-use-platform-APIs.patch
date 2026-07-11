@@ -1,0 +1,30 @@
+From a52fdeee9c5c9133a786361e87dca3d7233e1617 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Tue, 5 Mar 2024 18:24:28 +0200
+Subject: [PATCH 016/112] allow PackageInstaller to use platform APIs
+
+PackageInstaller is being made into an updatable app upstream, but it currently depends on several
+platform APIs on GrapheneOS.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ packages/PackageInstaller/Android.bp | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/packages/PackageInstaller/Android.bp b/packages/PackageInstaller/Android.bp
+index 0f8c690633cc..62ca8881857e 100644
+--- a/packages/PackageInstaller/Android.bp
++++ b/packages/PackageInstaller/Android.bp
+@@ -43,8 +43,7 @@ java_defaults {
+ 
+     certificate: "platform",
+     privileged: true,
+-    platform_apis: false,
+-    sdk_version: "system_current",
++    platform_apis: true,
+     rename_resources_package: false,
+     static_libs: [
+         "android.content.pm.flags-aconfig-java",
+-- 
+2.55.0
+

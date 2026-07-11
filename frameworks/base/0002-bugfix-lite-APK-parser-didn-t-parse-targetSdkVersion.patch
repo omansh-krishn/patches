@@ -1,0 +1,52 @@
+From 8648683bcbf7b0987b8a50b1fb34c7e3894afb75 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Fri, 30 Dec 2022 16:07:27 +0200
+Subject: [PATCH 002/112] bugfix: lite APK parser didn't parse targetSdkVersion
+ in some cases
+
+There are two different APK parsers: lite and full. Lite is used to quickly obtain APK info without
+parsing it fully.
+
+Lite parser is missing an additional check from full parser when parsing the targetSdk, which leads
+to targetSdk being left at its default value (targetSdk = 1) in some cases.
+
+See com.android.server.pm.pkg.parsing.ParsingPackageUtils#parseUsesSdk() for more details.
+
+During actual package installation, full parser is used.
+Lite parser is used, in particular, when determining whether unattended package update is allowed,
+which broke unattended updates for packages with APKs that are affected by this bug.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../content/pm/parsing/ApkLiteParseUtils.java     | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/core/java/android/content/pm/parsing/ApkLiteParseUtils.java b/core/java/android/content/pm/parsing/ApkLiteParseUtils.java
+index 26252a990676..69244cea2aea 100644
+--- a/core/java/android/content/pm/parsing/ApkLiteParseUtils.java
++++ b/core/java/android/content/pm/parsing/ApkLiteParseUtils.java
+@@ -773,8 +773,19 @@ public class ApkLiteParseUtils {
+                         }
+                     }
+                 } else {
+-                    targetVer = minVer;
+-                    targetCode = minCode;
++                    int targetSdkIndex = -1;
++                    for (int i = 0, m = parser.getAttributeCount(); i < m; ++i) {
++                        if (parser.getAttributeNameResource(i) == com.android.internal.R.attr.targetSdkVersion) {
++                            targetSdkIndex = i;
++                            break;
++                        }
++                    }
++                    if (targetSdkIndex >= 0) {
++                        targetVer = parser.getAttributeIntValue(targetSdkIndex, targetVer);
++                    } else {
++                        targetVer = minVer;
++                        targetCode = minCode;
++                    }
+                 }
+ 
+                 boolean allowUnknownCodenames = false;
+-- 
+2.55.0
+

@@ -1,0 +1,27 @@
+From 3bcaefdc2f23629c2412c4b3fca89bc3ee2ce852 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Wed, 11 Oct 2023 11:50:56 +0300
+Subject: [PATCH 068/112] do not delete compiled code (OAT files) of hibernated
+ apps
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/res/res/values/config.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
+index 745dee08dbd5..a7267866e0a9 100644
+--- a/core/res/res/values/config.xml
++++ b/core/res/res/values/config.xml
+@@ -6895,7 +6895,7 @@
+     <bool name="config_earcFeatureDisabled_default">false</bool>
+ 
+     <!-- Whether app hibernation deletes OAT artifact files as part of global hibernation. -->
+-    <bool name="config_hibernationDeletesOatArtifactsEnabled">true</bool>
++    <bool name="config_hibernationDeletesOatArtifactsEnabled">false</bool>
+ 
+     <!-- Package name of the on-device intelligent processor for system UI
+          features. Examples include the search functionality or the app
+-- 
+2.55.0
+

@@ -1,0 +1,32 @@
+From 6ba3c2fd6aaf450310dde6d3b97f8d3acf81f43f Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sun, 1 Oct 2023 15:24:28 +0300
+Subject: [PATCH 037/112] ErrorDialogController: do not auto-dismiss crash
+ dialogs
+
+This is a workaround for a bug that auto-dismisses crash dialog for native crash almost immediately
+after it is shown.
+
+Crash dialogs are shown only for foreground apps by default, there's no need to auto dismiss them.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../core/java/com/android/server/am/ErrorDialogController.java  | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/services/core/java/com/android/server/am/ErrorDialogController.java b/services/core/java/com/android/server/am/ErrorDialogController.java
+index 8955f2db2f3e..a57a65d53425 100644
+--- a/services/core/java/com/android/server/am/ErrorDialogController.java
++++ b/services/core/java/com/android/server/am/ErrorDialogController.java
+@@ -100,7 +100,7 @@ final class ErrorDialogController {
+ 
+     @GuardedBy("mProcLock")
+     void clearAllErrorDialogs() {
+-        clearCrashDialogs();
++        clearCrashDialogs(false);
+         clearAnrDialogs();
+         clearViolationDialogs();
+         clearWaitingDialog();
+-- 
+2.55.0
+

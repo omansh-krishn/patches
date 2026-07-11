@@ -1,0 +1,77 @@
+From c477e8e9a28eb6b7586d7e0c6dec628c831be4b4 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Fri, 27 Jan 2023 22:01:04 +0200
+Subject: [PATCH 047/112] allow out-of-band package updates to use
+ original-package system
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../pm/parsing/pkg/AndroidPackageUtils.java   | 32 ++++++++++++++++++-
+ 1 file changed, 31 insertions(+), 1 deletion(-)
+
+diff --git a/services/core/java/com/android/server/pm/parsing/pkg/AndroidPackageUtils.java b/services/core/java/com/android/server/pm/parsing/pkg/AndroidPackageUtils.java
+index 52dd73091195..6fbf14d6952f 100644
+--- a/services/core/java/com/android/server/pm/parsing/pkg/AndroidPackageUtils.java
++++ b/services/core/java/com/android/server/pm/parsing/pkg/AndroidPackageUtils.java
+@@ -26,6 +26,7 @@ import android.content.pm.VersionedPackage;
+ import android.content.pm.dex.DexMetadataHelper;
+ import android.content.pm.parsing.result.ParseResult;
+ import android.content.pm.parsing.result.ParseTypeImpl;
++import android.util.Slog;
+ 
+ import com.android.internal.content.NativeLibraryHelper;
+ import com.android.internal.pm.parsing.PackageParserException;
+@@ -38,6 +39,7 @@ import com.android.internal.pm.pkg.component.ParsedService;
+ import com.android.internal.pm.pkg.parsing.ParsingPackageHidden;
+ import com.android.internal.util.ArrayUtils;
+ import com.android.server.SystemConfig;
++import com.android.server.pm.PackageVerityExt;
+ import com.android.server.pm.pkg.AndroidPackage;
+ import com.android.server.pm.pkg.PackageState;
+ import com.android.server.pm.pkg.PackageStateInternal;
+@@ -292,13 +294,41 @@ public class AndroidPackageUtils {
+      */
+     @Nullable
+     public static String getRealPackageOrNull(@NonNull AndroidPackage pkg, boolean isSystem) {
+-        if (pkg.getOriginalPackages().isEmpty() || !isSystem) {
++        if (pkg.getOriginalPackages().isEmpty() || (!isSystem &&
++                !isAlwaysAllowedToUseOriginalPackage(pkg))) {
+             return null;
+         }
+ 
+         return pkg.getManifestPackageName();
+     }
+ 
++    private static boolean isAlwaysAllowedToUseOriginalPackage(AndroidPackage pkg) {
++        // These packages are included in the system image, but updates of them reside on /data partition.
++        // This means that isSystem in getRealPackageOrNull() above is false for them after update,
++        // which makes the boot-time package verification roll them back to the system image version
++        switch (pkg.getManifestPackageName()) {
++            case "app.vanadium.browser":
++            case "app.grapheneos.pdfviewer":
++                break;
++            default:
++                return false;
++        }
++
++        AndroidPackage systemPackage = PackageVerityExt.getSystemPackage(pkg);
++        final String TAG = "OriginalPackageUpdate";
++        if (systemPackage == null) {
++            Slog.w(TAG, "isAlwaysAllowedToUseOriginalPackage: " + pkg.getManifestPackageName()
++                    + " is not a system package update");
++            return false;
++        }
++
++        boolean res = systemPackage.getOriginalPackages().equals(pkg.getOriginalPackages());
++        if (!res) {
++            Slog.w(TAG, "getOriginalPackages() mismatch for " + pkg.getManifestPackageName());
++        }
++        return res;
++    }
++
+     public static void fillVersionCodes(@NonNull AndroidPackage pkg, @NonNull PackageInfo info) {
+         info.versionCode = ((ParsingPackageHidden) pkg).getVersionCode();
+         info.versionCodeMajor = ((ParsingPackageHidden) pkg).getVersionCodeMajor();
+-- 
+2.55.0
+

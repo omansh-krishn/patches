@@ -1,0 +1,45 @@
+From 14bf038997ea62872fb75115a3f669dddc86ebd9 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Mon, 25 Dec 2023 21:19:38 +0200
+Subject: [PATCH 060/112] adjust definition of
+ TelecomManager.getUserSelectedOutgoingPhoneAccount()
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/api/current.txt                                        | 2 +-
+ telecomm/framework/java/android/telecom/TelecomManager.java | 6 +++++-
+ 2 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/core/api/current.txt b/core/api/current.txt
+index a1d5522e6ace..df200cb54074 100644
+--- a/core/api/current.txt
++++ b/core/api/current.txt
+@@ -45100,7 +45100,7 @@ package android.telecom {
+     method public android.telecom.PhoneAccountHandle getSimCallManager();
+     method @Nullable public android.telecom.PhoneAccountHandle getSimCallManagerForSubscription(int);
+     method @Nullable public String getSystemDialerPackage();
+-    method @Nullable @RequiresPermission(android.Manifest.permission.READ_PHONE_STATE) public android.telecom.PhoneAccountHandle getUserSelectedOutgoingPhoneAccount();
++    method @Nullable @RequiresPermission(anyOf={"android.permission.READ_PRIVILEGED_PHONE_STATE", "android.permission.READ_PRIVILEGED_PHONE_STATE_ANDROID_AUTO"}) public android.telecom.PhoneAccountHandle getUserSelectedOutgoingPhoneAccount();
+     method @RequiresPermission(android.Manifest.permission.READ_PHONE_STATE) public String getVoiceMailNumber(android.telecom.PhoneAccountHandle);
+     method @RequiresPermission(android.Manifest.permission.MODIFY_PHONE_STATE) public boolean handleMmi(String);
+     method @RequiresPermission(android.Manifest.permission.MODIFY_PHONE_STATE) public boolean handleMmi(String, android.telecom.PhoneAccountHandle);
+diff --git a/telecomm/framework/java/android/telecom/TelecomManager.java b/telecomm/framework/java/android/telecom/TelecomManager.java
+index febc5788e3f5..e66e2a51f521 100644
+--- a/telecomm/framework/java/android/telecom/TelecomManager.java
++++ b/telecomm/framework/java/android/telecom/TelecomManager.java
+@@ -1286,7 +1286,11 @@ public class TelecomManager {
+      * @return The user outgoing phone account selected by the user, or {@code null} if there is no
+      * user selected outgoing {@link PhoneAccountHandle}.
+      */
+-    @RequiresPermission(android.Manifest.permission.READ_PHONE_STATE)
++    @RequiresPermission(anyOf = {
++            // upstream incorrectly specifies unprivileged READ_PHONE_STATE permission instead
++            Manifest.permission.READ_PRIVILEGED_PHONE_STATE,
++            Manifest.permission.READ_PRIVILEGED_PHONE_STATE_ANDROID_AUTO
++    })
+     public @Nullable PhoneAccountHandle getUserSelectedOutgoingPhoneAccount() {
+         ITelecomService service = getTelecomService();
+         if (service != null) {
+-- 
+2.55.0
+
