@@ -1,0 +1,37 @@
+From c06d548a12f7e9e7f28d442701be715a10c4b09b Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Fri, 19 Apr 2024 22:37:02 +0300
+Subject: [PATCH 3/3] make get_property_value() part of internal bionic API
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ libc/bionic/sysprop_helpers.cpp | 2 +-
+ libc/bionic/sysprop_helpers.h   | 2 ++
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/libc/bionic/sysprop_helpers.cpp b/libc/bionic/sysprop_helpers.cpp
+index e025edde0..d4e276ae6 100644
+--- a/libc/bionic/sysprop_helpers.cpp
++++ b/libc/bionic/sysprop_helpers.cpp
+@@ -36,7 +36,7 @@
+ 
+ #include <async_safe/CHECK.h>
+ 
+-static bool get_property_value(const char* property_name, char* dest, size_t dest_size) {
++bool get_property_value(const char* property_name, char* dest, size_t dest_size) {
+   CHECK(property_name);
+   CHECK(dest);
+   CHECK(dest_size != 0);
+diff --git a/libc/bionic/sysprop_helpers.h b/libc/bionic/sysprop_helpers.h
+index a02c2dc41..9ff539f4f 100644
+--- a/libc/bionic/sysprop_helpers.h
++++ b/libc/bionic/sysprop_helpers.h
+@@ -43,3 +43,5 @@ __LIBC_HIDDEN__ bool get_config_from_env_or_sysprops(const char* env_var_name,
+                                                      const char* const* sys_prop_names,
+                                                      size_t sys_prop_names_size, char* options,
+                                                      size_t options_size);
++
++__LIBC_HIDDEN__ bool get_property_value(const char* property_name, char* dest, size_t dest_size);
+-- 
+2.55.0
+
