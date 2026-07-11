@@ -1,0 +1,37 @@
+From 3b86ea541abccd49270724b6678ce65aa9478097 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Mon, 3 Jun 2024 13:13:04 +0300
+Subject: [PATCH 07/11] temp: suppress deprecation errors caused by
+ android.R.id.home option item
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../permissioncontroller/ext/aauto/AndroidAutoConfig.kt      | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/PermissionController/src/com/android/permissioncontroller/ext/aauto/AndroidAutoConfig.kt b/PermissionController/src/com/android/permissioncontroller/ext/aauto/AndroidAutoConfig.kt
+index 2efd2c6dc5..38ca2d2c31 100644
+--- a/PermissionController/src/com/android/permissioncontroller/ext/aauto/AndroidAutoConfig.kt
++++ b/PermissionController/src/com/android/permissioncontroller/ext/aauto/AndroidAutoConfig.kt
+@@ -61,6 +61,7 @@ class AndroidAutoConfigFragment : PreferenceFragmentCompat() {
+     lateinit var pkgManager: PackageManager
+ 
+     override fun onCreatePreferences(savedState: Bundle?, rootKey: String?) {
++        @Suppress("DEPRECATION") // see onOptionsItemSelected
+         setHasOptionsMenu(true)
+ 
+         val ctx = requireContext()
+@@ -365,6 +366,10 @@ class AndroidAutoConfigFragment : PreferenceFragmentCompat() {
+         }
+     }
+ 
++    // it's not clear how to resolve deprecation warnings for setHasOptionsMenu and onOptionsItemSelected,
++    // they are suppressed in upstream fragments that use android.R.id.home too
++    @Suppress("DEPRECATION")
++    @Deprecated("Deprecated in Java")
+     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+         if (item.itemId == android.R.id.home) {
+             pressBack()
+-- 
+2.55.0
+

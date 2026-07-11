@@ -1,0 +1,682 @@
+From a64d1f5c774484a78bf3a016a26ae610e9d26801 Mon Sep 17 00:00:00 2001
+From: inthewaves <inthewaves@pm.me>
+Date: Sun, 8 Feb 2026 00:31:45 -0800
+Subject: [PATCH 09/11] refactor config fragments to
+ BaseGosPkgStateConfigFragment
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../ext/BaseGosPkgStateConfigFragment.kt      | 202 ++++++++++++++++++
+ .../ext/aauto/AndroidAutoConfig.kt            | 184 ++--------------
+ .../ext/gmscore/GmsCoreConfig.kt              | 167 +--------------
+ 3 files changed, 224 insertions(+), 329 deletions(-)
+ create mode 100644 PermissionController/src/com/android/permissioncontroller/ext/BaseGosPkgStateConfigFragment.kt
+
+diff --git a/PermissionController/src/com/android/permissioncontroller/ext/BaseGosPkgStateConfigFragment.kt b/PermissionController/src/com/android/permissioncontroller/ext/BaseGosPkgStateConfigFragment.kt
+new file mode 100644
+index 0000000000..0a986e65e5
+--- /dev/null
++++ b/PermissionController/src/com/android/permissioncontroller/ext/BaseGosPkgStateConfigFragment.kt
+@@ -0,0 +1,202 @@
++package com.android.permissioncontroller.ext
++
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.content.pm.ApplicationInfo
++import android.content.pm.GosPackageState
++import android.content.pm.PackageManager
++import android.os.Bundle
++import android.os.PatternMatcher
++import android.permission.PermissionManager
++import android.view.MenuItem
++import androidx.appcompat.app.AlertDialog
++import androidx.annotation.StringRes
++import androidx.preference.Preference
++import androidx.preference.PreferenceGroup
++import androidx.preference.PreferenceScreen
++import androidx.preference.SwitchPreferenceCompat
++import com.android.permissioncontroller.R
++import com.android.permissioncontroller.permission.ui.handheld.PermissionsFrameFragment
++import com.android.permissioncontroller.permission.ui.handheld.pressBack
++import getAppInfoOrNull
++
++/**
++ * Base fragment for specifying a configuration fragment for the given [packageName] with handling
++ * for [GosPackageState] preferences.
++ *
++ * Use [addPkgFlagPerm] to create a switch preference that will toggle a flag for a package flag in
++ * [GosPackageState]. These switch preferences are updated automatically and added to [pkgFlagPrefs]
++ *
++ * Use [packagePrefs] to preferences for packages that should be listening for
++ * package updates.
++ */
++abstract class BaseGosPkgStateConfigFragment(
++    protected val packageName: String,
++    @StringRes val titleStringRes: Int,
++) : PermissionsFrameFragment() {
++    protected val pkgFlagPrefs = mutableMapOf<Int, SwitchPreferenceCompat>()
++    /**
++     * A map of package names to Preferences for packages that should be updated when the
++     * corresponding package state changes
++     */
++    protected val packagePrefs = mutableMapOf<String, Preference>()
++
++    private val pkgChangeReceiver = object : BroadcastReceiver() {
++        override fun onReceive(ctx: Context, intent: Intent) {
++            updateUi()
++        }
++    }
++
++    protected lateinit var pkgManager: PackageManager
++
++    override fun onCreatePreferences(savedState: Bundle?, rootKey: String?) {
++        @Suppress("DEPRECATION") // see onOptionsItemSelected
++        setHasOptionsMenu(true)
++
++        val ctx = requireContext()
++        pkgManager = ctx.packageManager
++
++        val screen = preferenceManager.createPreferenceScreen(ctx)
++
++        configurePreferenceScreen(screen)
++
++        IntentFilter().run {
++            addAction(Intent.ACTION_PACKAGE_ADDED)
++            addAction(Intent.ACTION_PACKAGE_CHANGED)
++            addAction(Intent.ACTION_PACKAGE_REMOVED)
++            addDataScheme("package")
++            packagePrefs.keys.forEach {
++                addDataSchemeSpecificPart(it, PatternMatcher.PATTERN_LITERAL)
++            }
++            addDataSchemeSpecificPart(packageName, PatternMatcher.PATTERN_LITERAL)
++            ctx.registerReceiver(pkgChangeReceiver, this)
++        }
++
++        preferenceScreen = screen
++    }
++
++    /**
++     * Add the preferences to display here.
++     */
++    abstract fun configurePreferenceScreen(screen: PreferenceScreen)
++
++    override fun onDestroy() {
++        super.onDestroy()
++        requireContext().unregisterReceiver(pkgChangeReceiver)
++    }
++
++    override fun onStart() {
++        super.onStart()
++        requireActivity().setTitle(titleStringRes)
++        updateUi()
++    }
++
++    protected fun addPkgFlagPerm(
++        dst: PreferenceGroup,
++        flag: Int,
++        @StringRes title: Int,
++        @StringRes confirmationText: Int,
++        @StringRes summary: Int = 0
++    ): SwitchPreferenceCompat {
++        val pref = SwitchPreferenceCompat(dst.context)
++        pref.setTitle(title)
++        if (summary != 0) {
++            pref.setSummary(summary)
++        }
++
++        pkgFlagPrefs[flag] = pref
++
++        pref.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, newValueB ->
++            val newValue = newValueB as Boolean
++
++            val ctx = requireContext()
++
++            if (newValue) {
++                AlertDialog.Builder(ctx).run {
++                    setMessage(getText(confirmationText))
++                    setPositiveButton(R.string.grant_dialog_button_allow) { _, _ ->
++                        updatePackageFlag(ctx, flag, true)
++                        updateUi()
++                    }
++                    setNegativeButton(R.string.cancel, null)
++                    show()
++                }
++                false
++            } else {
++                updatePackageFlag(ctx, flag, false)
++                true
++            }
++        }
++
++        dst.addPreference(pref)
++        return pref
++    }
++
++    private fun updatePackageFlag(ctx: Context, flag: Int, flagValue: Boolean) {
++        val userId = android.os.Process.myUserHandle().identifier
++        GosPackageState.edit(packageName, userId).run {
++            setPackageFlagState(flag, flagValue)
++            applyOrPressBack()
++        }
++
++        val permManager = ctx.getSystemService(PermissionManager::class.java)!!
++        permManager.updatePermissionState(packageName, userId)
++
++        GosPackageState.edit(packageName, userId).run {
++            killUidAfterApply()
++            applyOrPressBack()
++        }
++
++        val isPkgEnabled = pkgManager.getApplicationInfo(packageName, 0).enabled
++        if (isPkgEnabled) {
++            // this is needed to invalidate cached system_server state
++            pkgManager.setApplicationEnabledSetting(packageName, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, userId)
++            pkgManager.setApplicationEnabledSetting(packageName, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, userId)
++        }
++    }
++
++    /**
++     * Handle updating non-[GosPackageState] UI state here. GosPackageState preferences are already
++     * updated by the base class. The [applicationInfo] corresponds to [packageName].
++     */
++    abstract fun updateNonPkgStateUi(applicationInfo: ApplicationInfo)
++
++    private fun updateUi() {
++        val gmsCoreAppInfo = pkgManager.getAppInfoOrNull(packageName)
++
++        if (gmsCoreAppInfo == null) {
++            pressBack()
++            return
++        }
++
++        val ps = GosPackageState.get(packageName, requireContext().user)
++        pkgFlagPrefs.entries.forEach {
++            it.value.isChecked = ps.hasPackageFlag(it.key)
++        }
++
++        updateNonPkgStateUi(gmsCoreAppInfo)
++    }
++
++    protected fun GosPackageState.Editor.applyOrPressBack() {
++        if (apply()) {
++            updateUi()
++        } else {
++            // apply() fails only if the package is uninstalled
++            pressBack()
++        }
++    }
++
++    // it's not clear how to resolve deprecation warnings for setHasOptionsMenu and onOptionsItemSelected,
++    // they are suppressed in upstream fragments that use android.R.id.home too
++    @Suppress("DEPRECATION")
++    @Deprecated("Deprecated in Java")
++    override fun onOptionsItemSelected(item: MenuItem): Boolean {
++        if (item.itemId == android.R.id.home) {
++            pressBack()
++            return true
++        }
++        return super.onOptionsItemSelected(item)
++    }
++}
+diff --git a/PermissionController/src/com/android/permissioncontroller/ext/aauto/AndroidAutoConfig.kt b/PermissionController/src/com/android/permissioncontroller/ext/aauto/AndroidAutoConfig.kt
+index 38ca2d2c31..fc5e7e831b 100644
+--- a/PermissionController/src/com/android/permissioncontroller/ext/aauto/AndroidAutoConfig.kt
++++ b/PermissionController/src/com/android/permissioncontroller/ext/aauto/AndroidAutoConfig.kt
+@@ -3,35 +3,26 @@ package com.android.permissioncontroller.ext.aauto
+ import android.Manifest
+ import android.app.compat.gms.AndroidAutoPackageFlag
+ import android.app.compat.gms.GmsUtils
+-import android.content.BroadcastReceiver
+ import android.content.ComponentName
+-import android.content.Context
+ import android.content.Intent
+-import android.content.IntentFilter
+-import android.content.pm.GosPackageState
+-import android.content.pm.GosPackageStateFlag
+-import android.content.pm.PackageManager
++import android.content.pm.ApplicationInfo
+ import android.content.pm.PackageManager.PERMISSION_GRANTED
+ import android.content.pm.ServiceInfo
+ import android.ext.PackageId
+ import android.net.Uri
+-import android.os.Bundle
+-import android.os.PatternMatcher
+-import android.permission.PermissionManager
+ import android.provider.Settings
+ import android.service.notification.NotificationListenerService
+-import android.view.MenuItem
+ import androidx.appcompat.app.AlertDialog
+ import androidx.preference.Preference
+ import androidx.preference.PreferenceFragmentCompat
+ import androidx.preference.PreferenceGroup
+-import androidx.preference.SwitchPreference
++import androidx.preference.PreferenceScreen
+ import com.android.permissioncontroller.R
++import com.android.permissioncontroller.ext.BaseGosPkgStateConfigFragment
+ import com.android.permissioncontroller.ext.BaseSettingsActivity
+ import com.android.permissioncontroller.ext.addCategory
+ import com.android.permissioncontroller.ext.addPref
+ import com.android.permissioncontroller.permission.ui.handheld.PermissionsCollapsingToolbarBaseFragment
+-import com.android.permissioncontroller.permission.ui.handheld.pressBack
+ import getAppInfoOrNull
+ 
+ class AndroidAutoConfigActivity : BaseSettingsActivity() {
+@@ -42,36 +33,18 @@ class AndroidAutoConfigWrapperFragment : PermissionsCollapsingToolbarBaseFragmen
+     override fun createPreferenceFragment(): PreferenceFragmentCompat = AndroidAutoConfigFragment()
+ }
+ 
+-private val PKG_NAME = PackageId.ANDROID_AUTO_NAME
+-
+-class AndroidAutoConfigFragment : PreferenceFragmentCompat() {
++class AndroidAutoConfigFragment : BaseGosPkgStateConfigFragment(
++    packageName = PackageId.ANDROID_AUTO_NAME,
++    titleStringRes = R.string.android_auto
++) {
+     lateinit var aautoSettingsPref: Preference
+-    val pkgFlagPrefs = mutableMapOf<Int, SwitchPreference>()
+-    val packagePrefs = mutableMapOf<String, Preference>()
+-
+     lateinit var potentialIssues: PreferenceGroup
+     lateinit var aautoVoiceCommandIssues: Preference
+ 
+-    val pkgChangeReceiver = object : BroadcastReceiver() {
+-        override fun onReceive(ctx: Context, intent: Intent) {
+-            update()
+-        }
+-    }
+-
+-    lateinit var pkgManager: PackageManager
+-
+-    override fun onCreatePreferences(savedState: Bundle?, rootKey: String?) {
+-        @Suppress("DEPRECATION") // see onOptionsItemSelected
+-        setHasOptionsMenu(true)
+-
+-        val ctx = requireContext()
+-        pkgManager = ctx.packageManager
+-
+-        val screen = preferenceManager.createPreferenceScreen(ctx)
+-
++    override fun configurePreferenceScreen(screen: PreferenceScreen) {
+         aautoSettingsPref = screen.addPref(getText(R.string.aauto_settings)).apply {
+             intent = Intent(Intent.ACTION_APPLICATION_PREFERENCES).apply {
+-                `package` = PKG_NAME
++                `package` = packageName
+             }
+         }
+ 
+@@ -99,7 +72,7 @@ class AndroidAutoConfigFragment : PreferenceFragmentCompat() {
+ 
+             addPref(getText(R.string.aauto_app_info_title)).apply {
+                 setSummary(R.string.aauto_app_info_summary)
+-                intent = createAppInfoIntent(PKG_NAME)
++                intent = createAppInfoIntent(packageName)
+             }
+ 
+             addPref(getText(R.string.notif_listener_settings_title)).apply {
+@@ -119,69 +92,6 @@ class AndroidAutoConfigFragment : PreferenceFragmentCompat() {
+             addAppPref("com.google.android.tts", getText(R.string.speech_services_app))
+             addAppPref(PackageId.G_SEARCH_APP_NAME, getText(R.string.google_search_app))
+         }
+-
+-        IntentFilter().run {
+-            addAction(Intent.ACTION_PACKAGE_ADDED)
+-            addAction(Intent.ACTION_PACKAGE_CHANGED)
+-            addAction(Intent.ACTION_PACKAGE_REMOVED)
+-            addDataScheme("package")
+-
+-            packagePrefs.keys.forEach {
+-                addDataSchemeSpecificPart(it, PatternMatcher.PATTERN_LITERAL)
+-            }
+-
+-            addDataSchemeSpecificPart(PKG_NAME, PatternMatcher.PATTERN_LITERAL)
+-
+-            ctx.registerReceiver(pkgChangeReceiver, this)
+-        }
+-
+-        preferenceScreen = screen
+-    }
+-
+-    override fun onDestroy() {
+-        super.onDestroy()
+-        requireContext().unregisterReceiver(pkgChangeReceiver)
+-    }
+-
+-    override fun onStart() {
+-        super.onStart()
+-        requireActivity().setTitle(R.string.android_auto)
+-        update()
+-    }
+-
+-    fun addPkgFlagPerm(dst: PreferenceGroup, flag: Int, title: Int, confirmationText: Int, summary: Int = 0): SwitchPreference {
+-        val pref = SwitchPreference(requireContext())
+-        pref.setTitle(title)
+-        if (summary != 0) {
+-            pref.setSummary(summary)
+-        }
+-
+-        pkgFlagPrefs[flag] = pref
+-
+-        pref.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, newValueB ->
+-            val newValue = newValueB as Boolean
+-
+-            val ctx = requireContext()
+-
+-            if (newValue) {
+-                AlertDialog.Builder(ctx).run {
+-                    setMessage(getText(confirmationText))
+-                    setPositiveButton(R.string.grant_dialog_button_allow) { _, _ ->
+-                        updatePackageFlag(ctx, flag, true)
+-                        update()
+-                    }
+-                    setNegativeButton(R.string.cancel, null)
+-                    show()
+-                }
+-                false
+-            } else {
+-                updatePackageFlag(ctx, flag, false)
+-                true
+-            }
+-        }
+-
+-        dst.addPreference(pref)
+-        return pref
+     }
+ 
+     private fun createAppInfoIntent(pkgName: String): Intent {
+@@ -197,51 +107,10 @@ class AndroidAutoConfigFragment : PreferenceFragmentCompat() {
+         }
+     }
+ 
+-    private fun updatePackageFlag(ctx: Context, flag: Int, flagValue: Boolean) {
+-        val userId = android.os.Process.myUserHandle().identifier
+-        GosPackageState.edit(PKG_NAME, userId).run {
+-            setPackageFlagState(flag, flagValue)
+-            applyOrPressBack()
+-        }
+-
+-        val permManager = ctx.getSystemService(PermissionManager::class.java)!!
+-        permManager.updatePermissionState(PKG_NAME, userId)
+-
+-        GosPackageState.edit(PKG_NAME, userId).run {
+-            killUidAfterApply()
+-            applyOrPressBack()
+-        }
+-
+-        val isPkgEnabled = pkgManager.getApplicationInfo(PKG_NAME, 0).enabled
+-        if (isPkgEnabled) {
+-            // this is needed to invalidate cached system_server state
+-            pkgManager.setApplicationEnabledSetting(PKG_NAME, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, userId)
+-            pkgManager.setApplicationEnabledSetting(PKG_NAME, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, userId)
+-
+-            if (flagValue) {
+-                when (flag) {
+-                    AndroidAutoPackageFlag.GRANT_PERMS_FOR_WIRED_ANDROID_AUTO,
+-                    AndroidAutoPackageFlag.GRANT_PERMS_FOR_WIRELESS_ANDROID_AUTO,
+-                    -> {
+-                        // this is needed to complete Android Auto initialization
+-                        pkgManager.sendBootCompletedBroadcastToPackage(PKG_NAME, true, userId)
+-                    }
+-                }
+-            }
+-        }
+-    }
+-
+-    fun update() {
+-        val aautoAppInfo = pkgManager.getAppInfoOrNull(PKG_NAME)
+-
+-        if (aautoAppInfo == null) {
+-            pressBack()
+-            return
+-        }
+-
++    override fun updateNonPkgStateUi(applicationInfo: ApplicationInfo) {
+         aautoSettingsPref.apply {
+-            isEnabled = aautoAppInfo.enabled
+-            if (aautoAppInfo.enabled) {
++            isEnabled = applicationInfo.enabled
++            if (applicationInfo.enabled) {
+                 summary = null
+             } else {
+                 setSummary(R.string.aauto_settings_summary_disabled)
+@@ -265,12 +134,6 @@ class AndroidAutoConfigFragment : PreferenceFragmentCompat() {
+ 
+         potentialIssues.isVisible = aautoVoiceCommandIssues.isVisible
+ 
+-        val ps = GosPackageState.get(PKG_NAME, requireContext().user)
+-
+-        pkgFlagPrefs.entries.forEach {
+-            it.value.isChecked = ps.hasPackageFlag(it.key)
+-        }
+-
+         packagePrefs.entries.forEach { e ->
+             val pkgName = e.key
+             val pref = e.value
+@@ -356,25 +219,4 @@ class AndroidAutoConfigFragment : PreferenceFragmentCompat() {
+             putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, nlsComponent.flattenToString())
+         }
+     }
+-
+-    fun GosPackageState.Editor.applyOrPressBack() {
+-        if (apply()) {
+-            update()
+-        } else {
+-            // apply() fails only if the package is uninstalled
+-            pressBack()
+-        }
+-    }
+-
+-    // it's not clear how to resolve deprecation warnings for setHasOptionsMenu and onOptionsItemSelected,
+-    // they are suppressed in upstream fragments that use android.R.id.home too
+-    @Suppress("DEPRECATION")
+-    @Deprecated("Deprecated in Java")
+-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+-        if (item.itemId == android.R.id.home) {
+-            pressBack()
+-            return true
+-        }
+-        return super.onOptionsItemSelected(item)
+-    }
+ }
+diff --git a/PermissionController/src/com/android/permissioncontroller/ext/gmscore/GmsCoreConfig.kt b/PermissionController/src/com/android/permissioncontroller/ext/gmscore/GmsCoreConfig.kt
+index ba471ca415..8d74502870 100644
+--- a/PermissionController/src/com/android/permissioncontroller/ext/gmscore/GmsCoreConfig.kt
++++ b/PermissionController/src/com/android/permissioncontroller/ext/gmscore/GmsCoreConfig.kt
+@@ -1,29 +1,15 @@
+ package com.android.permissioncontroller.ext.gmscore
+ 
+ import android.app.compat.gms.GmsCorePackageFlag
+-import android.content.BroadcastReceiver
+-import android.content.Context
+-import android.content.Intent
+-import android.content.IntentFilter
+-import android.content.pm.GosPackageState
+-import android.content.pm.PackageManager
++import android.content.pm.ApplicationInfo
+ import android.ext.PackageId
+-import android.os.Bundle
+-import android.os.PatternMatcher
+-import android.permission.PermissionManager
+-import android.view.MenuItem
+-import androidx.appcompat.app.AlertDialog
+-import androidx.preference.Preference
+ import androidx.preference.PreferenceFragmentCompat
+-import androidx.preference.PreferenceGroup
+-import androidx.preference.SwitchPreferenceCompat
++import androidx.preference.PreferenceScreen
+ import com.android.permissioncontroller.R
++import com.android.permissioncontroller.ext.BaseGosPkgStateConfigFragment
+ import com.android.permissioncontroller.ext.BaseSettingsActivity
+ import com.android.permissioncontroller.ext.addCategory
+ import com.android.permissioncontroller.permission.ui.handheld.PermissionsCollapsingToolbarBaseFragment
+-import com.android.permissioncontroller.permission.ui.handheld.PermissionsFrameFragment
+-import com.android.permissioncontroller.permission.ui.handheld.pressBack
+-import getAppInfoOrNull
+ 
+ class GmsCoreConfigActivity : BaseSettingsActivity() {
+     override fun getNavGraphStart() = R.id.gmscore_config
+@@ -33,29 +19,11 @@ class GmsCoreConfigWrapperFragment : PermissionsCollapsingToolbarBaseFragment()
+     override fun createPreferenceFragment(): PreferenceFragmentCompat = GmsCoreConfigFragment()
+ }
+ 
+-private val PKG_NAME = PackageId.GMS_CORE_NAME
+-
+-class GmsCoreConfigFragment : PermissionsFrameFragment() {
+-    val pkgFlagPrefs = mutableMapOf<Int, SwitchPreferenceCompat>()
+-    val packagePrefs = mutableMapOf<String, Preference>()
+-
+-    val pkgChangeReceiver = object : BroadcastReceiver() {
+-        override fun onReceive(ctx: Context, intent: Intent) {
+-            update()
+-        }
+-    }
+-
+-    lateinit var pkgManager: PackageManager
+-
+-    override fun onCreatePreferences(savedState: Bundle?, rootKey: String?) {
+-        @Suppress("DEPRECATION") // see onOptionsItemSelected
+-        setHasOptionsMenu(true)
+-
+-        val ctx = requireContext()
+-        pkgManager = ctx.packageManager
+-
+-        val screen = preferenceManager.createPreferenceScreen(ctx)
+-
++class GmsCoreConfigFragment : BaseGosPkgStateConfigFragment(
++    packageName = PackageId.GMS_CORE_NAME,
++    titleStringRes = R.string.gmscore_settings
++) {
++    override fun configurePreferenceScreen(screen: PreferenceScreen) {
+         screen.addCategory(R.string.rcs_activation_category).apply {
+             addPkgFlagPerm(
+                 this, GmsCorePackageFlag.GRANT_PERMS_FOR_ICC_AUTHENTICATION,
+@@ -63,124 +31,7 @@ class GmsCoreConfigFragment : PermissionsFrameFragment() {
+                 R.string.gmscore_icc_auth_perms_confirm,
+             )
+         }
+-
+-        IntentFilter().run {
+-            addAction(Intent.ACTION_PACKAGE_ADDED)
+-            addAction(Intent.ACTION_PACKAGE_CHANGED)
+-            addAction(Intent.ACTION_PACKAGE_REMOVED)
+-            addDataScheme("package")
+-            packagePrefs.keys.forEach {
+-                addDataSchemeSpecificPart(it, PatternMatcher.PATTERN_LITERAL)
+-            }
+-            addDataSchemeSpecificPart(PKG_NAME, PatternMatcher.PATTERN_LITERAL)
+-            ctx.registerReceiver(pkgChangeReceiver, this)
+-        }
+-
+-        preferenceScreen = screen
+     }
+ 
+-    override fun onDestroy() {
+-        super.onDestroy()
+-        requireContext().unregisterReceiver(pkgChangeReceiver)
+-    }
+-
+-    override fun onStart() {
+-        super.onStart()
+-        requireActivity().setTitle(R.string.gmscore_settings)
+-        update()
+-    }
+-
+-    fun addPkgFlagPerm(dst: PreferenceGroup, flag: Int, title: Int, confirmationText: Int, summary: Int = 0): SwitchPreferenceCompat {
+-        val pref = SwitchPreferenceCompat(dst.context)
+-        pref.setTitle(title)
+-        if (summary != 0) {
+-            pref.setSummary(summary)
+-        }
+-
+-        pkgFlagPrefs[flag] = pref
+-
+-        pref.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, newValueB ->
+-            val newValue = newValueB as Boolean
+-
+-            val ctx = requireContext()
+-
+-            if (newValue) {
+-                AlertDialog.Builder(ctx).run {
+-                    setMessage(getText(confirmationText))
+-                    setPositiveButton(R.string.grant_dialog_button_allow) { _, _ ->
+-                        updatePackageFlag(ctx, flag, true)
+-                        update()
+-                    }
+-                    setNegativeButton(R.string.cancel, null)
+-                    show()
+-                }
+-                false
+-            } else {
+-                updatePackageFlag(ctx, flag, false)
+-                true
+-            }
+-        }
+-
+-        dst.addPreference(pref)
+-        return pref
+-    }
+-
+-    private fun updatePackageFlag(ctx: Context, flag: Int, flagValue: Boolean) {
+-        val userId = android.os.Process.myUserHandle().identifier
+-        GosPackageState.edit(PKG_NAME, userId).run {
+-            setPackageFlagState(flag, flagValue)
+-            applyOrPressBack()
+-        }
+-
+-        val permManager = ctx.getSystemService(PermissionManager::class.java)!!
+-        permManager.updatePermissionState(PKG_NAME, userId)
+-
+-        GosPackageState.edit(PKG_NAME, userId).run {
+-            killUidAfterApply()
+-            applyOrPressBack()
+-        }
+-
+-        val isPkgEnabled = pkgManager.getApplicationInfo(PKG_NAME, 0).enabled
+-        if (isPkgEnabled) {
+-            // this is needed to invalidate cached system_server state
+-            pkgManager.setApplicationEnabledSetting(PKG_NAME, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, userId)
+-            pkgManager.setApplicationEnabledSetting(PKG_NAME, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, userId)
+-        }
+-    }
+-
+-    fun update() {
+-        val gmsCoreAppInfo = pkgManager.getAppInfoOrNull(PKG_NAME)
+-
+-        if (gmsCoreAppInfo == null) {
+-            pressBack()
+-            return
+-        }
+-
+-        val ps = GosPackageState.get(PKG_NAME, requireContext().user)
+-
+-        pkgFlagPrefs.entries.forEach {
+-            it.value.isChecked = ps.hasPackageFlag(it.key)
+-        }
+-    }
+-
+-    fun GosPackageState.Editor.applyOrPressBack() {
+-        if (apply()) {
+-            update()
+-        } else {
+-            // apply() fails only if the package is uninstalled
+-            pressBack()
+-        }
+-    }
+-
+-    // it's not clear how to resolve deprecation warnings for setHasOptionsMenu and onOptionsItemSelected,
+-    // they are suppressed in upstream fragments that use android.R.id.home too
+-    @Suppress("DEPRECATION")
+-    @Deprecated("Deprecated in Java")
+-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+-        if (item.itemId == android.R.id.home) {
+-            pressBack()
+-            return true
+-        }
+-        return super.onOptionsItemSelected(item)
+-    }
++    override fun updateNonPkgStateUi(applicationInfo: ApplicationInfo) {}
+ }
+-- 
+2.55.0
+

@@ -1,0 +1,111 @@
+From e47828991c25549089a86e48dc5681d0bc07d934 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Sim=C3=A3o=20Gomes=20Viana?= <devel@superboring.dev>
+Date: Tue, 19 May 2026 23:16:12 +0200
+Subject: [PATCH 11/11] PermissionController: Remove non-existent
+ Storage/Contact Scopes manifest entries
+
+Commit 87f7666edc ("remove GmsCompat configuration UI") was a bad
+cherry-pick from GrapheneOS. In GrapheneOS, Storage Scopes and Contact
+Scopes source files already existed from prior commits, so the manifest
+entries were valid. In XOS, those prior commits were never picked, but
+the cherry-pick added manifest entries for classes that don't exist in
+our tree.
+
+This caused a ClassNotFoundException crash when the system tried to
+launch BroadStorageAccessPromptActivity:
+  java.lang.ClassNotFoundException: com.android.permissioncontroller.sscopes.BroadStorageAccessPromptActivity
+
+Remove the non-existent activity and fragment declarations, plus the
+unused strings file that was also added by the same commit.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ PermissionController/AndroidManifest.xml      | 38 -------------------
+ .../res/navigation/nav_graph.xml              | 10 -----
+ .../res/values/strings_ext.xml                |  6 ---
+ 3 files changed, 54 deletions(-)
+ delete mode 100644 PermissionController/res/values/strings_ext.xml
+
+diff --git a/PermissionController/AndroidManifest.xml b/PermissionController/AndroidManifest.xml
+index 4d72a4c61f..61be919ea2 100644
+--- a/PermissionController/AndroidManifest.xml
++++ b/PermissionController/AndroidManifest.xml
+@@ -697,44 +697,6 @@
+             </intent-filter>
+         </activity>
+ 
+-        <!-- based on GrantPermissionsActivity-->
+-        <activity
+-            android:name="com.android.permissioncontroller.sscopes.BroadStorageAccessPromptActivity"
+-            android:configChanges="keyboardHidden|screenSize"
+-            android:excludeFromRecents="true"
+-            android:exported="true"
+-            android:theme="@style/GrantPermissions.FilterTouches"
+-            android:inheritShowWhenLocked="true"
+-            android:hardwareAccelerated="false"
+-        >
+-            <intent-filter>
+-                <action android:name="android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION_PROMPT" />
+-                <action android:name="android.settings.REQUEST_MANAGE_MEDIA_PROMPT" />
+-                <category android:name="android.intent.category.DEFAULT" />
+-                <data android:scheme="package" />
+-            </intent-filter>
+-        </activity>
+-
+-        <activity
+-            android:name="com.android.permissioncontroller.sscopes.StorageScopesActivity"
+-            android:exported="true"
+-            android:theme="@style/Theme.PermissionController.Settings.Expressive.FilterTouches"
+-            android:excludeFromRecents="true"
+-            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+-        >
+-        <!-- WRITE_SECURE_SETTINGS permission is held only by privileged apps -->
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-                <category android:name="android.intent.category.DEFAULT" />
+-            </intent-filter>
+-        </activity>
+-
+-        <activity
+-            android:name="com.android.permissioncontroller.cscopes.ContactScopesActivity"
+-            android:theme="@style/Theme.PermissionController.Settings.Expressive.FilterTouches"
+-            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+-            android:exported="true" />
+-
+         <service
+             android:name="com.android.permissioncontroller.permission.service.DeviceStateAppFunctionService"
+             android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
+diff --git a/PermissionController/res/navigation/nav_graph.xml b/PermissionController/res/navigation/nav_graph.xml
+index efc169d099..cf19f1762f 100644
+--- a/PermissionController/res/navigation/nav_graph.xml
++++ b/PermissionController/res/navigation/nav_graph.xml
+@@ -192,14 +192,4 @@
+         android:name="com.android.permissioncontroller.permission.ui.handheld.v34.AppDataSharingUpdatesWrapperFragment"
+         android:label="AppDataSharingUpdates"/>
+ 
+-    <fragment
+-        android:id="@+id/storage_scopes"
+-        android:name="com.android.permissioncontroller.sscopes.StorageScopesWrapperFragment"
+-        android:label="StorageScopes"/>
+-
+-    <fragment
+-        android:id="@+id/contact_scopes"
+-        android:name="com.android.permissioncontroller.cscopes.ContactScopesWrapperFragment"
+-        android:label="ContactScopes"/>
+-
+ </navigation>
+diff --git a/PermissionController/res/values/strings_ext.xml b/PermissionController/res/values/strings_ext.xml
+deleted file mode 100644
+index 39eaef947d..0000000000
+--- a/PermissionController/res/values/strings_ext.xml
++++ /dev/null
+@@ -1,6 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<resources>
+-    <string name="scopes_list_is_full">Scope list is full</string>
+-    <string name="scopes_menu_item_turn_off">Turn off</string>
+-    <string name="scopes_btn_remove_scope">Remove</string>
+-</resources>
+-- 
+2.55.0
+

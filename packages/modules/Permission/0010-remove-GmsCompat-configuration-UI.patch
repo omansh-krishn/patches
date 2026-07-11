@@ -1,0 +1,703 @@
+From 8471999333c45348401ba626ae01660a59c12116 Mon Sep 17 00:00:00 2001
+From: inthewaves <inthewaves@pm.me>
+Date: Mon, 23 Feb 2026 20:50:09 -0800
+Subject: [PATCH 10/11] remove GmsCompat configuration UI
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ PermissionController/AndroidManifest.xml      |  40 +++-
+ .../res/navigation/nav_graph.xml              |  12 +-
+ .../res/values/strings_ext.xml                |   6 +
+ .../res/values/strings_gms.xml                |  95 --------
+ .../ext/BaseGosPkgStateConfigFragment.kt      | 202 ----------------
+ .../ext/aauto/AndroidAutoConfig.kt            | 222 ------------------
+ .../ext/gmscore/GmsCoreConfig.kt              |  37 ---
+ 7 files changed, 43 insertions(+), 571 deletions(-)
+ create mode 100644 PermissionController/res/values/strings_ext.xml
+ delete mode 100644 PermissionController/res/values/strings_gms.xml
+ delete mode 100644 PermissionController/src/com/android/permissioncontroller/ext/BaseGosPkgStateConfigFragment.kt
+ delete mode 100644 PermissionController/src/com/android/permissioncontroller/ext/aauto/AndroidAutoConfig.kt
+ delete mode 100644 PermissionController/src/com/android/permissioncontroller/ext/gmscore/GmsCoreConfig.kt
+
+diff --git a/PermissionController/AndroidManifest.xml b/PermissionController/AndroidManifest.xml
+index 76a8edd252..4d72a4c61f 100644
+--- a/PermissionController/AndroidManifest.xml
++++ b/PermissionController/AndroidManifest.xml
+@@ -13,9 +13,6 @@
+     <permission android:name="com.android.permissioncontroller.permission.MANAGE_ROLES_FROM_CONTROLLER"
+                 android:protectionLevel="signature" />
+ 
+-    <permission android:name="com.android.permissioncontroller.permission.LAUNCH_GMSCOMPAT_ACTIVITIES"
+-                android:protectionLevel="internal|preinstalled" />
+-
+     <uses-permission android:name="android.permission.MANAGE_USERS" />
+     <uses-permission android:name="android.permission.GRANT_RUNTIME_PERMISSIONS" />
+     <uses-permission android:name="android.permission.REVOKE_RUNTIME_PERMISSIONS" />
+@@ -700,17 +697,42 @@
+             </intent-filter>
+         </activity>
+ 
++        <!-- based on GrantPermissionsActivity-->
++        <activity
++            android:name="com.android.permissioncontroller.sscopes.BroadStorageAccessPromptActivity"
++            android:configChanges="keyboardHidden|screenSize"
++            android:excludeFromRecents="true"
++            android:exported="true"
++            android:theme="@style/GrantPermissions.FilterTouches"
++            android:inheritShowWhenLocked="true"
++            android:hardwareAccelerated="false"
++        >
++            <intent-filter>
++                <action android:name="android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION_PROMPT" />
++                <action android:name="android.settings.REQUEST_MANAGE_MEDIA_PROMPT" />
++                <category android:name="android.intent.category.DEFAULT" />
++                <data android:scheme="package" />
++            </intent-filter>
++        </activity>
+ 
+         <activity
+-            android:name="com.android.permissioncontroller.ext.aauto.AndroidAutoConfigActivity"
+-            android:theme="@style/Theme.PermissionController.Settings.FilterTouches"
+-            android:permission="com.android.permissioncontroller.permission.LAUNCH_GMSCOMPAT_ACTIVITIES"
+-            android:exported="true" />
++            android:name="com.android.permissioncontroller.sscopes.StorageScopesActivity"
++            android:exported="true"
++            android:theme="@style/Theme.PermissionController.Settings.Expressive.FilterTouches"
++            android:excludeFromRecents="true"
++            android:permission="android.permission.WRITE_SECURE_SETTINGS"
++        >
++        <!-- WRITE_SECURE_SETTINGS permission is held only by privileged apps -->
++            <intent-filter>
++                <action android:name="android.intent.action.MAIN" />
++                <category android:name="android.intent.category.DEFAULT" />
++            </intent-filter>
++        </activity>
+ 
+         <activity
+-            android:name="com.android.permissioncontroller.ext.gmscore.GmsCoreConfigActivity"
++            android:name="com.android.permissioncontroller.cscopes.ContactScopesActivity"
+             android:theme="@style/Theme.PermissionController.Settings.Expressive.FilterTouches"
+-            android:permission="com.android.permissioncontroller.permission.LAUNCH_GMSCOMPAT_ACTIVITIES"
++            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+             android:exported="true" />
+ 
+         <service
+diff --git a/PermissionController/res/navigation/nav_graph.xml b/PermissionController/res/navigation/nav_graph.xml
+index ca7cf8523c..efc169d099 100644
+--- a/PermissionController/res/navigation/nav_graph.xml
++++ b/PermissionController/res/navigation/nav_graph.xml
+@@ -193,13 +193,13 @@
+         android:label="AppDataSharingUpdates"/>
+ 
+     <fragment
+-        android:id="@+id/android_auto_config"
+-        android:name="com.android.permissioncontroller.ext.aauto.AndroidAutoConfigWrapperFragment"
+-        android:label="AndroidAutoConfig"/>
++        android:id="@+id/storage_scopes"
++        android:name="com.android.permissioncontroller.sscopes.StorageScopesWrapperFragment"
++        android:label="StorageScopes"/>
+ 
+     <fragment
+-        android:id="@+id/gmscore_config"
+-        android:name="com.android.permissioncontroller.ext.gmscore.GmsCoreConfigWrapperFragment"
+-        android:label="GmsCoreConfig"/>
++        android:id="@+id/contact_scopes"
++        android:name="com.android.permissioncontroller.cscopes.ContactScopesWrapperFragment"
++        android:label="ContactScopes"/>
+ 
+ </navigation>
+diff --git a/PermissionController/res/values/strings_ext.xml b/PermissionController/res/values/strings_ext.xml
+new file mode 100644
+index 0000000000..39eaef947d
+--- /dev/null
++++ b/PermissionController/res/values/strings_ext.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="scopes_list_is_full">Scope list is full</string>
++    <string name="scopes_menu_item_turn_off">Turn off</string>
++    <string name="scopes_btn_remove_scope">Remove</string>
++</resources>
+diff --git a/PermissionController/res/values/strings_gms.xml b/PermissionController/res/values/strings_gms.xml
+deleted file mode 100644
+index 1cb85d6c2f..0000000000
+--- a/PermissionController/res/values/strings_gms.xml
++++ /dev/null
+@@ -1,95 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<resources>
+-    <string name="android_auto">Android Auto</string>
+-
+-    <string name="aauto_settings">Android Auto settings</string>
+-    <string name="aauto_settings_summary_disabled">Android Auto is disabled</string>
+-
+-    <string name="permissions_category">Permissions</string>
+-
+-    <string name="aauto_wired_perms_title">Allow permissions for wired Android Auto</string>
+-    <string name="aauto_wired_perms_confirm">
+-"These permissions allow Android Auto to:
+-
+-• Connect to the car via USB
+-• Send and receive car display data
+-• Launch apps that have opted-in to Android Auto on the car display
+-• Reset the USB port and to reconnect the connected USB devices
+-"
+-    </string>
+-
+-    <string name="audio_routing_perm_title">Allow to reroute audio from device to the car</string>
+-    <string name="audio_routing_perm_confirm">This permission will allow Android Auto to reroute
+-audio playback and audio capture from device to the car. Audio capture will be allowed only if the
+-Microphone permission is allowed.</string>
+-
+-    <string name="aauto_wireless_perms_title">Allow permissions for wireless Android Auto</string>
+-    <string name="aauto_wireless_perms_confirm">
+-"These permissions allow Android Auto to:
+-
+-• Connect and interact with Bluetooth, Wi-Fi and USB devices
+-• Reset the USB port and to reconnect the connected USB devices
+-• Toggle Wi-Fi and Bluetooth on or off
+-• Access the list of Wi-Fi networks
+-• Connect to Wi-Fi networks without confirmation
+-• Read the device serial number, Bluetooth MAC address, Wi-Fi MAC address
+-• Send and receive car display data
+-• Launch apps that have opted-in to Android Auto on the car display
+-
+-The network permission will also be allowed, it’s needed for communication with the car over Wi-Fi.
+-"
+-    </string>
+-
+-    <string name="aauto_phone_perm_title">Allow permissions for handling phone calls</string>
+-    <string name="aauto_phone_perm_confirm">
+-"These permissions allow Android Auto to:
+-
+-• Place and answer phone calls
+-• Manage ongoing phone calls
+-• Enable and disable Bluetooth
+-• Pair and connect with the car’s hands-free audio system via Bluetooth
+-"
+-    </string>
+-
+-    <string name="aauto_app_info_title">Android Auto app info</string>
+-    <string name="aauto_app_info_summary">App info screen includes standard permission settings</string>
+-
+-    <string name="notif_listener_settings_title">Notification access settings</string>
+-    <string name="notif_listener_settings_summary">Select which notifications can be accessed by Android Auto</string>
+-
+-    <string name="potential_issues_category">Potential issues</string>
+-
+-    <string name="aauto_issue_voice_commands">Voice commands</string>
+-    <string name="aauto_issue_voice_commands_header">In order for voice commands to work:</string>
+-    <string name="aauto_issue_aauto_no_microphone_perm">Android Auto needs the Microphone permission</string>
+-    <string name="aauto_issue_gsa_not_installed">Google app needs to be installed from the Play Store</string>
+-    <string name="aauto_issue_gsa_disabled">Google app has to be enabled</string>
+-    <string name="aauto_issue_gsa_no_network_perm">Google app needs the Network permission</string>
+-    <string name="aauto_issue_gsa_no_microphone_perm">Google app needs the Microphone permission</string>
+-
+-    <string name="optional_deps_category">Optional dependencies</string>
+-
+-    <string name="app_dep_missing_summary">Not installed, tap to open Play Store</string>
+-    <string name="app_dep_missing_summary_no_play_store">Not installed</string>
+-    <string name="app_dep_installed">Installed, tap to open app info</string>
+-    <string name="app_dep_disabled">Disabled, tap to open app info</string>
+-
+-    <string name="google_maps_app">Google Maps</string>
+-    <string name="speech_services_app">Speech Recognition &amp; Synthesis</string>
+-    <string name="google_search_app">Google app</string>
+-
+-    <string name="gmscore_settings">Play services permissions</string>
+-    <string name="gmscore_settings_summary_disabled">Google Play services is disabled</string>
+-    <string name="rcs_activation_category">RCS activation</string>
+-    <string name="gmscore_icc_auth_perms_title">Allow ICC authentication with device identifiers</string>
+-    <string name="gmscore_icc_auth_perms_confirm">
+-"This permission allows Google Play services to:
+-
+-• Use your SIM (ICC-based authentication) and device identifiers to authenticate with your mobile carrier
+-
+-Google Play services should also be granted the Phone permission, and Google Messages should be granted the default SMS app role.
+-
+-Some carriers require an entitlement check (GSMA TS.43 with EAP-AKA authentication) to activate RCS in Google Messages. This permission allows Google Play services to use your SIM to complete the EAP-AKA challenge-response from the carrier's entitlement server.
+-"
+-</string>
+-</resources>
+diff --git a/PermissionController/src/com/android/permissioncontroller/ext/BaseGosPkgStateConfigFragment.kt b/PermissionController/src/com/android/permissioncontroller/ext/BaseGosPkgStateConfigFragment.kt
+deleted file mode 100644
+index 0a986e65e5..0000000000
+--- a/PermissionController/src/com/android/permissioncontroller/ext/BaseGosPkgStateConfigFragment.kt
++++ /dev/null
+@@ -1,202 +0,0 @@
+-package com.android.permissioncontroller.ext
+-
+-import android.content.BroadcastReceiver
+-import android.content.Context
+-import android.content.Intent
+-import android.content.IntentFilter
+-import android.content.pm.ApplicationInfo
+-import android.content.pm.GosPackageState
+-import android.content.pm.PackageManager
+-import android.os.Bundle
+-import android.os.PatternMatcher
+-import android.permission.PermissionManager
+-import android.view.MenuItem
+-import androidx.appcompat.app.AlertDialog
+-import androidx.annotation.StringRes
+-import androidx.preference.Preference
+-import androidx.preference.PreferenceGroup
+-import androidx.preference.PreferenceScreen
+-import androidx.preference.SwitchPreferenceCompat
+-import com.android.permissioncontroller.R
+-import com.android.permissioncontroller.permission.ui.handheld.PermissionsFrameFragment
+-import com.android.permissioncontroller.permission.ui.handheld.pressBack
+-import getAppInfoOrNull
+-
+-/**
+- * Base fragment for specifying a configuration fragment for the given [packageName] with handling
+- * for [GosPackageState] preferences.
+- *
+- * Use [addPkgFlagPerm] to create a switch preference that will toggle a flag for a package flag in
+- * [GosPackageState]. These switch preferences are updated automatically and added to [pkgFlagPrefs]
+- *
+- * Use [packagePrefs] to preferences for packages that should be listening for
+- * package updates.
+- */
+-abstract class BaseGosPkgStateConfigFragment(
+-    protected val packageName: String,
+-    @StringRes val titleStringRes: Int,
+-) : PermissionsFrameFragment() {
+-    protected val pkgFlagPrefs = mutableMapOf<Int, SwitchPreferenceCompat>()
+-    /**
+-     * A map of package names to Preferences for packages that should be updated when the
+-     * corresponding package state changes
+-     */
+-    protected val packagePrefs = mutableMapOf<String, Preference>()
+-
+-    private val pkgChangeReceiver = object : BroadcastReceiver() {
+-        override fun onReceive(ctx: Context, intent: Intent) {
+-            updateUi()
+-        }
+-    }
+-
+-    protected lateinit var pkgManager: PackageManager
+-
+-    override fun onCreatePreferences(savedState: Bundle?, rootKey: String?) {
+-        @Suppress("DEPRECATION") // see onOptionsItemSelected
+-        setHasOptionsMenu(true)
+-
+-        val ctx = requireContext()
+-        pkgManager = ctx.packageManager
+-
+-        val screen = preferenceManager.createPreferenceScreen(ctx)
+-
+-        configurePreferenceScreen(screen)
+-
+-        IntentFilter().run {
+-            addAction(Intent.ACTION_PACKAGE_ADDED)
+-            addAction(Intent.ACTION_PACKAGE_CHANGED)
+-            addAction(Intent.ACTION_PACKAGE_REMOVED)
+-            addDataScheme("package")
+-            packagePrefs.keys.forEach {
+-                addDataSchemeSpecificPart(it, PatternMatcher.PATTERN_LITERAL)
+-            }
+-            addDataSchemeSpecificPart(packageName, PatternMatcher.PATTERN_LITERAL)
+-            ctx.registerReceiver(pkgChangeReceiver, this)
+-        }
+-
+-        preferenceScreen = screen
+-    }
+-
+-    /**
+-     * Add the preferences to display here.
+-     */
+-    abstract fun configurePreferenceScreen(screen: PreferenceScreen)
+-
+-    override fun onDestroy() {
+-        super.onDestroy()
+-        requireContext().unregisterReceiver(pkgChangeReceiver)
+-    }
+-
+-    override fun onStart() {
+-        super.onStart()
+-        requireActivity().setTitle(titleStringRes)
+-        updateUi()
+-    }
+-
+-    protected fun addPkgFlagPerm(
+-        dst: PreferenceGroup,
+-        flag: Int,
+-        @StringRes title: Int,
+-        @StringRes confirmationText: Int,
+-        @StringRes summary: Int = 0
+-    ): SwitchPreferenceCompat {
+-        val pref = SwitchPreferenceCompat(dst.context)
+-        pref.setTitle(title)
+-        if (summary != 0) {
+-            pref.setSummary(summary)
+-        }
+-
+-        pkgFlagPrefs[flag] = pref
+-
+-        pref.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, newValueB ->
+-            val newValue = newValueB as Boolean
+-
+-            val ctx = requireContext()
+-
+-            if (newValue) {
+-                AlertDialog.Builder(ctx).run {
+-                    setMessage(getText(confirmationText))
+-                    setPositiveButton(R.string.grant_dialog_button_allow) { _, _ ->
+-                        updatePackageFlag(ctx, flag, true)
+-                        updateUi()
+-                    }
+-                    setNegativeButton(R.string.cancel, null)
+-                    show()
+-                }
+-                false
+-            } else {
+-                updatePackageFlag(ctx, flag, false)
+-                true
+-            }
+-        }
+-
+-        dst.addPreference(pref)
+-        return pref
+-    }
+-
+-    private fun updatePackageFlag(ctx: Context, flag: Int, flagValue: Boolean) {
+-        val userId = android.os.Process.myUserHandle().identifier
+-        GosPackageState.edit(packageName, userId).run {
+-            setPackageFlagState(flag, flagValue)
+-            applyOrPressBack()
+-        }
+-
+-        val permManager = ctx.getSystemService(PermissionManager::class.java)!!
+-        permManager.updatePermissionState(packageName, userId)
+-
+-        GosPackageState.edit(packageName, userId).run {
+-            killUidAfterApply()
+-            applyOrPressBack()
+-        }
+-
+-        val isPkgEnabled = pkgManager.getApplicationInfo(packageName, 0).enabled
+-        if (isPkgEnabled) {
+-            // this is needed to invalidate cached system_server state
+-            pkgManager.setApplicationEnabledSetting(packageName, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, userId)
+-            pkgManager.setApplicationEnabledSetting(packageName, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, userId)
+-        }
+-    }
+-
+-    /**
+-     * Handle updating non-[GosPackageState] UI state here. GosPackageState preferences are already
+-     * updated by the base class. The [applicationInfo] corresponds to [packageName].
+-     */
+-    abstract fun updateNonPkgStateUi(applicationInfo: ApplicationInfo)
+-
+-    private fun updateUi() {
+-        val gmsCoreAppInfo = pkgManager.getAppInfoOrNull(packageName)
+-
+-        if (gmsCoreAppInfo == null) {
+-            pressBack()
+-            return
+-        }
+-
+-        val ps = GosPackageState.get(packageName, requireContext().user)
+-        pkgFlagPrefs.entries.forEach {
+-            it.value.isChecked = ps.hasPackageFlag(it.key)
+-        }
+-
+-        updateNonPkgStateUi(gmsCoreAppInfo)
+-    }
+-
+-    protected fun GosPackageState.Editor.applyOrPressBack() {
+-        if (apply()) {
+-            updateUi()
+-        } else {
+-            // apply() fails only if the package is uninstalled
+-            pressBack()
+-        }
+-    }
+-
+-    // it's not clear how to resolve deprecation warnings for setHasOptionsMenu and onOptionsItemSelected,
+-    // they are suppressed in upstream fragments that use android.R.id.home too
+-    @Suppress("DEPRECATION")
+-    @Deprecated("Deprecated in Java")
+-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+-        if (item.itemId == android.R.id.home) {
+-            pressBack()
+-            return true
+-        }
+-        return super.onOptionsItemSelected(item)
+-    }
+-}
+diff --git a/PermissionController/src/com/android/permissioncontroller/ext/aauto/AndroidAutoConfig.kt b/PermissionController/src/com/android/permissioncontroller/ext/aauto/AndroidAutoConfig.kt
+deleted file mode 100644
+index fc5e7e831b..0000000000
+--- a/PermissionController/src/com/android/permissioncontroller/ext/aauto/AndroidAutoConfig.kt
++++ /dev/null
+@@ -1,222 +0,0 @@
+-package com.android.permissioncontroller.ext.aauto
+-
+-import android.Manifest
+-import android.app.compat.gms.AndroidAutoPackageFlag
+-import android.app.compat.gms.GmsUtils
+-import android.content.ComponentName
+-import android.content.Intent
+-import android.content.pm.ApplicationInfo
+-import android.content.pm.PackageManager.PERMISSION_GRANTED
+-import android.content.pm.ServiceInfo
+-import android.ext.PackageId
+-import android.net.Uri
+-import android.provider.Settings
+-import android.service.notification.NotificationListenerService
+-import androidx.appcompat.app.AlertDialog
+-import androidx.preference.Preference
+-import androidx.preference.PreferenceFragmentCompat
+-import androidx.preference.PreferenceGroup
+-import androidx.preference.PreferenceScreen
+-import com.android.permissioncontroller.R
+-import com.android.permissioncontroller.ext.BaseGosPkgStateConfigFragment
+-import com.android.permissioncontroller.ext.BaseSettingsActivity
+-import com.android.permissioncontroller.ext.addCategory
+-import com.android.permissioncontroller.ext.addPref
+-import com.android.permissioncontroller.permission.ui.handheld.PermissionsCollapsingToolbarBaseFragment
+-import getAppInfoOrNull
+-
+-class AndroidAutoConfigActivity : BaseSettingsActivity() {
+-    override fun getNavGraphStart() = R.id.android_auto_config
+-}
+-
+-class AndroidAutoConfigWrapperFragment : PermissionsCollapsingToolbarBaseFragment() {
+-    override fun createPreferenceFragment(): PreferenceFragmentCompat = AndroidAutoConfigFragment()
+-}
+-
+-class AndroidAutoConfigFragment : BaseGosPkgStateConfigFragment(
+-    packageName = PackageId.ANDROID_AUTO_NAME,
+-    titleStringRes = R.string.android_auto
+-) {
+-    lateinit var aautoSettingsPref: Preference
+-    lateinit var potentialIssues: PreferenceGroup
+-    lateinit var aautoVoiceCommandIssues: Preference
+-
+-    override fun configurePreferenceScreen(screen: PreferenceScreen) {
+-        aautoSettingsPref = screen.addPref(getText(R.string.aauto_settings)).apply {
+-            intent = Intent(Intent.ACTION_APPLICATION_PREFERENCES).apply {
+-                `package` = packageName
+-            }
+-        }
+-
+-        screen.addCategory(R.string.permissions_category).apply {
+-            addPkgFlagPerm(
+-                this, AndroidAutoPackageFlag.GRANT_PERMS_FOR_WIRED_ANDROID_AUTO,
+-                R.string.aauto_wired_perms_title,
+-                R.string.aauto_wired_perms_confirm,
+-            )
+-            addPkgFlagPerm(
+-                this, AndroidAutoPackageFlag.GRANT_PERMS_FOR_WIRELESS_ANDROID_AUTO,
+-                R.string.aauto_wireless_perms_title,
+-                R.string.aauto_wireless_perms_confirm,
+-            )
+-            addPkgFlagPerm(
+-                this, AndroidAutoPackageFlag.GRANT_AUDIO_ROUTING_PERM,
+-                R.string.audio_routing_perm_title,
+-                R.string.audio_routing_perm_confirm,
+-            )
+-            addPkgFlagPerm(
+-                this, AndroidAutoPackageFlag.GRANT_PERMS_FOR_ANDROID_AUTO_PHONE_CALLS,
+-                R.string.aauto_phone_perm_title,
+-                R.string.aauto_phone_perm_confirm,
+-            )
+-
+-            addPref(getText(R.string.aauto_app_info_title)).apply {
+-                setSummary(R.string.aauto_app_info_summary)
+-                intent = createAppInfoIntent(packageName)
+-            }
+-
+-            addPref(getText(R.string.notif_listener_settings_title)).apply {
+-                setSummary(R.string.notif_listener_settings_summary)
+-                intent = getNotifListenerSettingsIntent()
+-            }
+-        }
+-
+-        potentialIssues = screen.addCategory(R.string.potential_issues_category).apply {
+-            addPref(getText(R.string.aauto_issue_voice_commands)).let {
+-                aautoVoiceCommandIssues = it
+-            }
+-        }
+-
+-        screen.addCategory(R.string.optional_deps_category).apply {
+-            addAppPref("com.google.android.apps.maps", getText(R.string.google_maps_app))
+-            addAppPref("com.google.android.tts", getText(R.string.speech_services_app))
+-            addAppPref(PackageId.G_SEARCH_APP_NAME, getText(R.string.google_search_app))
+-        }
+-    }
+-
+-    private fun createAppInfoIntent(pkgName: String): Intent {
+-        return Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+-            data = Uri.fromParts("package", pkgName, null)
+-            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+-        }
+-    }
+-
+-    private fun PreferenceGroup.addAppPref(pkgName: String, title: CharSequence): Preference {
+-        return addPref(title).apply {
+-            packagePrefs.put(pkgName, this)
+-        }
+-    }
+-
+-    override fun updateNonPkgStateUi(applicationInfo: ApplicationInfo) {
+-        aautoSettingsPref.apply {
+-            isEnabled = applicationInfo.enabled
+-            if (applicationInfo.enabled) {
+-                summary = null
+-            } else {
+-                setSummary(R.string.aauto_settings_summary_disabled)
+-            }
+-        }
+-
+-        aautoVoiceCommandIssues.apply {
+-            val text = getVoiceCommandIssuesText()
+-            isVisible = text != null
+-
+-            if (text != null) {
+-                onPreferenceClickListener = Preference.OnPreferenceClickListener { _ ->
+-                    AlertDialog.Builder(requireContext()).run {
+-                        setMessage(text)
+-                        show()
+-                    }
+-                    true
+-                }
+-            }
+-        }
+-
+-        potentialIssues.isVisible = aautoVoiceCommandIssues.isVisible
+-
+-        packagePrefs.entries.forEach { e ->
+-            val pkgName = e.key
+-            val pref = e.value
+-
+-            val appInfo = pkgManager.getAppInfoOrNull(pkgName)
+-
+-            if (appInfo == null) {
+-                if (pkgManager.getAppInfoOrNull(PackageId.PLAY_STORE_NAME)?.ext()?.packageId == PackageId.PLAY_STORE) {
+-                    pref.intent = GmsUtils.createAppPlayStoreIntent(pkgName)
+-                    pref.setSummary(R.string.app_dep_missing_summary)
+-                } else {
+-                    pref.intent = null
+-                    pref.setSummary(R.string.app_dep_missing_summary_no_play_store)
+-                }
+-            } else {
+-                pref.intent = createAppInfoIntent(pkgName)
+-                pref.setSummary(if (appInfo.enabled) R.string.app_dep_installed
+-                        else R.string.app_dep_disabled)
+-            }
+-        }
+-    }
+-
+-    private fun getVoiceCommandIssuesText(): CharSequence? {
+-        val list = getVoiceCommandIssues()
+-        if (list.isEmpty()) {
+-            return null
+-        }
+-        return getString(R.string.aauto_issue_voice_commands_header) + "\n\n" +
+-                list.map {"• " + getString(it) }.joinToString("\n")
+-    }
+-
+-    private fun getVoiceCommandIssues(): List<Int> {
+-        val list = arrayListOf<Int>()
+-
+-        if (pkgManager.checkPermission(Manifest.permission.RECORD_AUDIO, PackageId.ANDROID_AUTO_NAME) != PERMISSION_GRANTED) {
+-            list += R.string.aauto_issue_aauto_no_microphone_perm
+-        }
+-
+-        val gsaName = PackageId.G_SEARCH_APP_NAME
+-        val gsaAppInfo = pkgManager.getAppInfoOrNull(gsaName)
+-
+-        var gsaInstalled = false
+-
+-        if (gsaAppInfo != null && gsaAppInfo.ext().packageId == PackageId.G_SEARCH_APP) {
+-            val src = pkgManager.getInstallSourceInfo(gsaName)
+-            gsaInstalled = src.initiatingPackageName == PackageId.PLAY_STORE_NAME
+-        }
+-
+-        if (!gsaInstalled) {
+-            list += R.string.aauto_issue_gsa_not_installed
+-            return list
+-        }
+-
+-        if (!gsaAppInfo!!.enabled) {
+-            list += R.string.aauto_issue_gsa_disabled
+-        }
+-
+-        if (pkgManager.checkPermission(Manifest.permission.INTERNET, gsaName) != PERMISSION_GRANTED) {
+-            list += R.string.aauto_issue_gsa_no_network_perm
+-        }
+-
+-        if (pkgManager.checkPermission(Manifest.permission.RECORD_AUDIO, gsaName) != PERMISSION_GRANTED) {
+-            list += R.string.aauto_issue_gsa_no_microphone_perm
+-        }
+-
+-        return list
+-    }
+-
+-    private fun getNotifListenerSettingsIntent(): Intent? {
+-        val intent = Intent(NotificationListenerService.SERVICE_INTERFACE).apply {
+-            `package` = PackageId.ANDROID_AUTO_NAME
+-        }
+-
+-        val notifListenerServices = pkgManager.queryIntentServices(intent, 0)
+-        if (notifListenerServices.size != 1) {
+-            return null
+-        }
+-
+-        val nls: ServiceInfo = notifListenerServices.first().serviceInfo
+-
+-        return Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).apply {
+-            val nlsComponent = ComponentName(nls.packageName, nls.name)
+-            putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, nlsComponent.flattenToString())
+-        }
+-    }
+-}
+diff --git a/PermissionController/src/com/android/permissioncontroller/ext/gmscore/GmsCoreConfig.kt b/PermissionController/src/com/android/permissioncontroller/ext/gmscore/GmsCoreConfig.kt
+deleted file mode 100644
+index 8d74502870..0000000000
+--- a/PermissionController/src/com/android/permissioncontroller/ext/gmscore/GmsCoreConfig.kt
++++ /dev/null
+@@ -1,37 +0,0 @@
+-package com.android.permissioncontroller.ext.gmscore
+-
+-import android.app.compat.gms.GmsCorePackageFlag
+-import android.content.pm.ApplicationInfo
+-import android.ext.PackageId
+-import androidx.preference.PreferenceFragmentCompat
+-import androidx.preference.PreferenceScreen
+-import com.android.permissioncontroller.R
+-import com.android.permissioncontroller.ext.BaseGosPkgStateConfigFragment
+-import com.android.permissioncontroller.ext.BaseSettingsActivity
+-import com.android.permissioncontroller.ext.addCategory
+-import com.android.permissioncontroller.permission.ui.handheld.PermissionsCollapsingToolbarBaseFragment
+-
+-class GmsCoreConfigActivity : BaseSettingsActivity() {
+-    override fun getNavGraphStart() = R.id.gmscore_config
+-}
+-
+-class GmsCoreConfigWrapperFragment : PermissionsCollapsingToolbarBaseFragment() {
+-    override fun createPreferenceFragment(): PreferenceFragmentCompat = GmsCoreConfigFragment()
+-}
+-
+-class GmsCoreConfigFragment : BaseGosPkgStateConfigFragment(
+-    packageName = PackageId.GMS_CORE_NAME,
+-    titleStringRes = R.string.gmscore_settings
+-) {
+-    override fun configurePreferenceScreen(screen: PreferenceScreen) {
+-        screen.addCategory(R.string.rcs_activation_category).apply {
+-            addPkgFlagPerm(
+-                this, GmsCorePackageFlag.GRANT_PERMS_FOR_ICC_AUTHENTICATION,
+-                R.string.gmscore_icc_auth_perms_title,
+-                R.string.gmscore_icc_auth_perms_confirm,
+-            )
+-        }
+-    }
+-
+-    override fun updateNonPkgStateUi(applicationInfo: ApplicationInfo) {}
+-}
+-- 
+2.55.0
+

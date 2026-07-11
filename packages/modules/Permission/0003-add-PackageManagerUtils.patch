@@ -1,0 +1,30 @@
+From bfdd5abc1bd0f63837275855db3fb55234c45c56 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Fri, 29 Dec 2023 15:30:18 +0200
+Subject: [PATCH 03/11] add PackageManagerUtils
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../permissioncontroller/ext/PackageManagerUtils.kt    | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+ create mode 100644 PermissionController/src/com/android/permissioncontroller/ext/PackageManagerUtils.kt
+
+diff --git a/PermissionController/src/com/android/permissioncontroller/ext/PackageManagerUtils.kt b/PermissionController/src/com/android/permissioncontroller/ext/PackageManagerUtils.kt
+new file mode 100644
+index 0000000000..1e349ac7fa
+--- /dev/null
++++ b/PermissionController/src/com/android/permissioncontroller/ext/PackageManagerUtils.kt
+@@ -0,0 +1,10 @@
++import android.content.pm.ApplicationInfo
++import android.content.pm.PackageManager
++
++fun PackageManager.getAppInfoOrNull(pkgName: String, flags: Long = 0L): ApplicationInfo? {
++    return try {
++        getApplicationInfo(pkgName, PackageManager.ApplicationInfoFlags.of(flags))
++    } catch (e: PackageManager.NameNotFoundException) {
++        null
++    }
++}
+-- 
+2.55.0
+

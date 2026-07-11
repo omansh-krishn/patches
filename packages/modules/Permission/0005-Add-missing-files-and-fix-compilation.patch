@@ -1,0 +1,164 @@
+From 5e4f8289bd2dae16de77a8152617c3a9a424187a Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Sim=C3=A3o=20Gomes=20Viana?= <devel@superboring.dev>
+Date: Wed, 30 Jul 2025 21:11:43 +0200
+Subject: [PATCH 05/11] Add missing files and fix compilation
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+In GrapheneOS, these files are created as part of other commits but we
+don't want to implement these features.
+
+For commit history, check the 16 branch of GrapheneOS.
+Authors include muhomorr and Daniel Micay (thestinger)
+
+Signed-off-by: Simão Gomes Viana <devel@superboring.dev>
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../ext/BaseSettingsActivity.java             | 36 +++++++++
+ .../ext/PreferenceFragementUtils.kt           | 77 +++++++++++++++++++
+ .../permission/utils/KotlinUtils.kt           |  1 -
+ 3 files changed, 113 insertions(+), 1 deletion(-)
+ create mode 100644 PermissionController/src/com/android/permissioncontroller/ext/BaseSettingsActivity.java
+ create mode 100644 PermissionController/src/com/android/permissioncontroller/ext/PreferenceFragementUtils.kt
+
+diff --git a/PermissionController/src/com/android/permissioncontroller/ext/BaseSettingsActivity.java b/PermissionController/src/com/android/permissioncontroller/ext/BaseSettingsActivity.java
+new file mode 100644
+index 0000000000..fee75475da
+--- /dev/null
++++ b/PermissionController/src/com/android/permissioncontroller/ext/BaseSettingsActivity.java
+@@ -0,0 +1,36 @@
++package com.android.permissioncontroller.ext;
++
++import android.os.Bundle;
++
++import androidx.annotation.Nullable;
++import androidx.navigation.NavGraph;
++import androidx.navigation.NavInflater;
++import androidx.navigation.fragment.NavHostFragment;
++
++import com.android.permissioncontroller.R;
++import com.android.permissioncontroller.permission.ui.SettingsActivity;
++
++public abstract class BaseSettingsActivity extends SettingsActivity {
++
++    @Override
++    protected void onCreate(@Nullable Bundle savedInstanceState) {
++        super.onCreate(savedInstanceState);
++        setContentView(R.layout.nav_host_fragment);
++
++        NavHostFragment navHost = (NavHostFragment) getSupportFragmentManager()
++                .findFragmentById(R.id.nav_host_fragment);
++        NavInflater inflater = navHost.getNavController().getNavInflater();
++        NavGraph graph = inflater.inflate(R.navigation.nav_graph);
++        graph.setStartDestination(getNavGraphStart());
++
++        navHost.getNavController().setGraph(graph, getFragmentArgs());
++    }
++
++    public abstract int getNavGraphStart();
++
++    @Nullable
++    public Bundle getFragmentArgs() {
++        return null;
++    }
++}
++
+diff --git a/PermissionController/src/com/android/permissioncontroller/ext/PreferenceFragementUtils.kt b/PermissionController/src/com/android/permissioncontroller/ext/PreferenceFragementUtils.kt
+new file mode 100644
+index 0000000000..35a29a22fd
+--- /dev/null
++++ b/PermissionController/src/com/android/permissioncontroller/ext/PreferenceFragementUtils.kt
+@@ -0,0 +1,77 @@
++package com.android.permissioncontroller.ext
++
++import android.content.Context
++import android.view.Menu
++import android.view.MenuItem
++import androidx.annotation.DrawableRes
++import androidx.annotation.StringRes
++import androidx.preference.Preference
++import androidx.preference.PreferenceCategory
++import androidx.preference.PreferenceFragmentCompat
++import androidx.preference.PreferenceGroup
++import com.android.settingslib.widget.FooterPreference
++
++fun PreferenceFragmentCompat.createFooterPreference(): FooterPreference {
++    return FooterPreference(requireContext()).apply {
++        isSelectable = false
++    }
++}
++
++fun PreferenceGroup.addOrRemove(p: Preference,  add: Boolean) {
++    val added = p.parent != null
++    if (add == added) {
++        return
++    }
++    if (add) {
++        addPreference(p)
++    } else {
++        removePreference(p)
++    }
++}
++
++fun PreferenceFragmentCompat.createCategory(title: Int): PreferenceCategory {
++    return PreferenceCategory(requireContext()).apply {
++        setTitle(title)
++        key = Integer.toString(title)
++    }
++}
++
++fun createPref(ctx: Context, title: CharSequence, @DrawableRes icon: Int,
++                                        l: Preference.OnPreferenceClickListener?): Preference {
++    val p = Preference(ctx)
++    p.title = title
++    if (icon != 0) {
++        p.setIcon(icon)
++    }
++    if (l != null) {
++        p.onPreferenceClickListener = l
++    }
++    return p
++}
++
++fun PreferenceFragmentCompat.addPref(title: CharSequence, icon: Int = 0, l: Preference.OnPreferenceClickListener? = null): Preference {
++    return preferenceScreen.addPref(title, icon, l)
++}
++
++fun PreferenceGroup.addPref(title: CharSequence, icon: Int = 0, l: Preference.OnPreferenceClickListener? = null): Preference {
++    val p = createPref(this.context, title, icon, l)
++    addPreference(p)
++    return p
++}
++
++fun PreferenceGroup.addCategory(@StringRes title: Int) = addCategory(context.getText(title))
++
++fun PreferenceGroup.addCategory(title: CharSequence): PreferenceCategory {
++    return PreferenceCategory(this.context).apply {
++        this.title = title
++        this@addCategory.addPreference(this)
++    }
++}
++
++fun PreferenceFragmentCompat.addOrRemove(p: Preference, add: Boolean) {
++    preferenceScreen.addOrRemove(p, add)
++}
++
++fun addMenuItem(@StringRes title: Int, menu: Menu): MenuItem {
++    return menu.add(Menu.NONE, title, Menu.NONE, title)
++}
+diff --git a/PermissionController/src/com/android/permissioncontroller/permission/utils/KotlinUtils.kt b/PermissionController/src/com/android/permissioncontroller/permission/utils/KotlinUtils.kt
+index eac730993b..196ed21569 100644
+--- a/PermissionController/src/com/android/permissioncontroller/permission/utils/KotlinUtils.kt
++++ b/PermissionController/src/com/android/permissioncontroller/permission/utils/KotlinUtils.kt
+@@ -1044,7 +1044,6 @@ object KotlinUtils {
+                 || (pkgInfo.packageName == PackageId.ANDROID_AUTO_NAME
+                         && perm.name != Manifest.permission.RECORD_AUDIO)
+                 || perm.name == POST_NOTIFICATIONS
+-                || perm.name == Manifest.permission.OTHER_SENSORS
+ 
+             if (!skipRestart) {
+                 shouldKill = true
+-- 
+2.55.0
+
