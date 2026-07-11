@@ -1,0 +1,115 @@
+From e5a8f4b4b4d46acf5dcec107a8c65522b26d3842 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Mon, 20 Oct 2025 22:44:44 +0300
+Subject: [PATCH 1/2] add dev-build-only variant of gmscompat_lib key
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ target/product/security/gmscompat_lib.pk8     | Bin 0 -> 2373 bytes
+ .../product/security/gmscompat_lib.x509.pem   |  35 ++++++++++++++++++
+ 2 files changed, 35 insertions(+)
+ create mode 100644 target/product/security/gmscompat_lib.pk8
+ create mode 100644 target/product/security/gmscompat_lib.x509.pem
+
+diff --git a/target/product/security/gmscompat_lib.pk8 b/target/product/security/gmscompat_lib.pk8
+new file mode 100644
+index 0000000000000000000000000000000000000000..f7eb94a8c3f78330cc861aae5d7bb1712476980d
+GIT binary patch
+literal 2373
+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
+E0AFH)jQ{`u
+
+literal 0
+HcmV?d00001
+
+diff --git a/target/product/security/gmscompat_lib.x509.pem b/target/product/security/gmscompat_lib.x509.pem
+new file mode 100644
+index 0000000000..7b3fd9f09e
+--- /dev/null
++++ b/target/product/security/gmscompat_lib.x509.pem
+@@ -0,0 +1,35 @@
++-----BEGIN CERTIFICATE-----
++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
++4Zu2DO2SkuXrnHtyWpEt03g=
++-----END CERTIFICATE-----
+-- 
+2.55.0
+
