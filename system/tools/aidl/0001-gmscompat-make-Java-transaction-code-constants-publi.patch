@@ -1,0 +1,28 @@
+From b92ba9be14afaee081202f540e3b0f7577bec64d Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Mon, 20 Oct 2025 22:49:16 +0300
+Subject: [PATCH 1/2] gmscompat: make Java transaction code constants public
+
+Change-Id: Ie8701eeae25930879aa3b0258993c6619d095985
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ generate_java_binder.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/generate_java_binder.cpp b/generate_java_binder.cpp
+index 5b37d219..4b614075 100644
+--- a/generate_java_binder.cpp
++++ b/generate_java_binder.cpp
+@@ -920,7 +920,8 @@ static void GenerateMethods(const AidlInterface& iface, const AidlMethod& method
+   transactCodeName += method.GetName();
+ 
+   auto transactCode =
+-      std::make_shared<Field>(STATIC | FINAL, std::make_shared<Variable>("int", transactCodeName));
++      std::make_shared<Field>(PUBLIC | STATIC | FINAL, std::make_shared<Variable>("int", transactCodeName));
++  transactCode->comment = "/** @hide */";
+   transactCode->value =
+       StringPrintf("(android.os.IBinder.FIRST_CALL_TRANSACTION + %d)", index);
+   stubClass->elements.push_back(transactCode);
+-- 
+2.55.0
+
