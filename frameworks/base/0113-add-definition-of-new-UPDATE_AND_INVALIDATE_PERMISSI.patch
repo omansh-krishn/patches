@@ -1,0 +1,32 @@
+From 395feed90fed73172b04c0364d6d7a989c6522cb Mon Sep 17 00:00:00 2001
+From: inthewaves <inthewaves@pm.me>
+Date: Fri, 20 Feb 2026 03:30:55 -0800
+Subject: [PATCH 113/115] add definition of new
+ UPDATE_AND_INVALIDATE_PERMISSION_STATE permission
+
+This is needed now that GmsCompat configuration screens are now in the GmsCompat app instead of
+PermissionController.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/res/AndroidManifest.xml | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/core/res/AndroidManifest.xml b/core/res/AndroidManifest.xml
+index dc788d871aa4..6fd2e18a8089 100644
+--- a/core/res/AndroidManifest.xml
++++ b/core/res/AndroidManifest.xml
+@@ -6603,6 +6603,10 @@
+     <permission android:name="android.permission.INSTALL_GRANT_RUNTIME_PERMISSIONS"
+         android:protectionLevel="signature|installer|verifier" />
+ 
++    <!--- @hide -->
++    <permission android:name="android.permission.UPDATE_AND_INVALIDATE_PERMISSION_STATE"
++        android:protectionLevel="internal|preinstalled" />
++
+     <!-- @SystemApi Allows an application to revoke specific permissions.
+         @hide -->
+     <permission android:name="android.permission.REVOKE_RUNTIME_PERMISSIONS"
+-- 
+2.55.0
+

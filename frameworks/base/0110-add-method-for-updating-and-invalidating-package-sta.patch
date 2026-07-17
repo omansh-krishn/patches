@@ -1,0 +1,140 @@
+From 9ef0d106f072fd20bc8c59ef3d82b51b5aa846ca Mon Sep 17 00:00:00 2001
+From: inthewaves <inthewaves@pm.me>
+Date: Fri, 20 Feb 2026 04:50:14 -0800
+Subject: [PATCH 110/115] add method for updating and invalidating package
+ state
+
+(This commit could probably be combined with commit "add method for updating cached package
+permission state", 360638e0a1d8c61ad0b3696360535ed182f6f19e)
+
+Package permission state is updated automatically for all packages after events that might impact
+it, e.g. after package install or uninstall, after storage volume mount, after OS update etc.
+
+On GrapheneOS, per-package permission policy can be changed via GosPackageState packageFlags.
+This new method is needed for updating the cached permission state manually after packageFlags
+change.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../permission/IPermissionManager.aidl        |  2 +
+ .../android/permission/PermissionManager.java |  9 +++
+ .../permission/PermissionManagerService.java  | 65 +++++++++++++++++++
+ 3 files changed, 76 insertions(+)
+
+diff --git a/core/java/android/permission/IPermissionManager.aidl b/core/java/android/permission/IPermissionManager.aidl
+index b37581260bb1..c37c4e0a739d 100644
+--- a/core/java/android/permission/IPermissionManager.aidl
++++ b/core/java/android/permission/IPermissionManager.aidl
+@@ -110,6 +110,8 @@ interface IPermissionManager {
+     Map<String, PermissionState> getAllPermissionStates(String packageName, String persistentDeviceId, int userId);
+ 
+     int getPermissionRequestState(String packageName, String permissionName, int deviceId);
++
++    void updatePermissionStateAndInvalidateCache(String packageName, int userId);
+ }
+ 
+ /**
+diff --git a/core/java/android/permission/PermissionManager.java b/core/java/android/permission/PermissionManager.java
+index 96c49431f33e..05de203642f4 100644
+--- a/core/java/android/permission/PermissionManager.java
++++ b/core/java/android/permission/PermissionManager.java
+@@ -2264,4 +2264,13 @@ public final class PermissionManager {
+                     + '}';
+         }
+     }
++
++    /** @hide */
++    public void updatePermissionStateAndInvalidateCache(@NonNull String packageName, int userId) {
++        try {
++            mPermissionManager.updatePermissionStateAndInvalidateCache(packageName, userId);
++        } catch (RemoteException e) {
++            e.rethrowFromSystemServer();
++        }
++    }
+ }
+diff --git a/services/core/java/com/android/server/pm/permission/PermissionManagerService.java b/services/core/java/com/android/server/pm/permission/PermissionManagerService.java
+index 03da50629115..10b64f863e5f 100644
+--- a/services/core/java/com/android/server/pm/permission/PermissionManagerService.java
++++ b/services/core/java/com/android/server/pm/permission/PermissionManagerService.java
+@@ -39,6 +39,7 @@ import android.annotation.Nullable;
+ import android.annotation.SpecialUsers.CanBeALL;
+ import android.annotation.UserIdInt;
+ import android.app.ActivityManager;
++import android.app.AppGlobals;
+ import android.app.AppOpsManager;
+ import android.app.AppOpsManager.AttributionFlags;
+ import android.app.IActivityManager;
+@@ -495,6 +496,70 @@ public class PermissionManagerService extends IPermissionManager.Stub {
+         return result;
+     }
+ 
++    @Override
++    public void updatePermissionStateAndInvalidateCache(String packageName, int userId) {
++        mContext.enforceCallingPermission(
++                android.Manifest.permission.UPDATE_AND_INVALIDATE_PERMISSION_STATE,
++                "updatePermissionStateAndInvalidateCache");
++
++        final int callingUid = Binder.getCallingUid();
++        if (UserHandle.getUserId(callingUid) != userId) {
++            final boolean isCallerAllowed = mContext.checkCallingPermission(
++                    Manifest.permission.INTERACT_ACROSS_USERS_FULL)
++                    == PackageManager.PERMISSION_GRANTED;
++            if (!isCallerAllowed) {
++                throw new SecurityException(
++                        "uid " + callingUid + " can't update state for " + userId);
++            }
++            Slog.w(LOG_TAG, "updatePermissionStateAndInvalidateCache: cross user granted for " + callingUid);
++        }
++
++        final String callingPackage;
++        {
++            final AndroidPackage callingAndroidPackage = mPackageManagerInt.getPackage(callingUid);
++            if (callingAndroidPackage == null) {
++                Slog.w(LOG_TAG, "updatePermissionStateAndInvalidateCache: no callingPackage "
++                        + "for uid " + callingUid);
++                return;
++            }
++            callingPackage = callingAndroidPackage.getPackageName();
++        }
++
++        PackageState packageState = mPackageManagerInt.getPackageStateInternal(packageName);
++        if (packageState == null) {
++            Slog.w(LOG_TAG, "updatePermissionStateAndInvalidateCache: no PackageState "
++                    + "for " + packageName);
++            return;
++        }
++        mPermissionManagerServiceImpl.updatePermissions(packageState, userId);
++
++        final var pm = AppGlobals.getPackageManager();
++
++        final long identity = Binder.clearCallingIdentity();
++        try {
++            final var appInfo = pm.getApplicationInfo(packageName, 0, userId);
++            if (appInfo == null) {
++                Slog.w(LOG_TAG, "updatePermissionStateAndInvalidateCache: no "
++                        + "appInfo for " + packageName);
++                return;
++            }
++
++            if (appInfo.enabled) {
++                // Invalidate cached system_server state; clearing identity, since this requires
++                // Manifest.permission.CHANGE_COMPONENT_ENABLED_STATE
++                pm.setApplicationEnabledSetting(packageName,
++                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED, 0, userId, callingPackage);
++                pm.setApplicationEnabledSetting(packageName,
++                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED, 0, userId, callingPackage);
++            }
++        } catch (RemoteException e) {
++            Slog.e(LOG_TAG, "updatePermissionStateAndInvalidateCache: failed "
++                    + "for " + packageName, e);
++        } finally {
++            Binder.restoreCallingIdentity(identity);
++        }
++    }
++
+     /* Start of delegate methods to PermissionManagerServiceInterface */
+ 
+     @Override
+-- 
+2.55.0
+

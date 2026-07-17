@@ -1,0 +1,40 @@
+From 673c8a4dfe5644bade7cae84fab23bf4ca2c7f34 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sat, 10 Aug 2024 17:01:41 +0300
+Subject: [PATCH 075/115] new PermissionService: implement
+ shouldBlockGrantRuntimePermission()
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../permission/access/permission/PermissionService.kt     | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt b/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
+index 92cc7ac79681..64179f36ec5d 100644
+--- a/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
++++ b/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
+@@ -68,6 +68,7 @@ import com.android.server.PermissionThread
+ import com.android.server.ServiceThread
+ import com.android.server.SystemConfig
+ import com.android.server.companion.virtual.VirtualDeviceManagerInternal
++import com.android.server.ext.PackageManagerHooks
+ import com.android.server.permission.access.AccessCheckingService
+ import com.android.server.permission.access.AccessState
+ import com.android.server.permission.access.AppOpUri
+@@ -883,6 +884,13 @@ class PermissionService(private val service: AccessCheckingService) :
+                 Manifest.permission.ADJUST_RUNTIME_PERMISSIONS_POLICY
+             ) == PackageManager.PERMISSION_GRANTED
+ 
++        if (isGranted) {
++            if (PackageManagerHooks.shouldBlockGrantRuntimePermission(packageManagerInternal,
++                    permissionName, packageName, userId)) {
++                return
++            }
++        }
++
+         service.mutateState {
+             with(onPermissionFlagsChangedListener) {
+                 if (skipKillUid) {
+-- 
+2.55.0
+

@@ -1,0 +1,52 @@
+From f0002cd5ecd6b88ee3305d8d5a11aacf834cd402 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sat, 6 Dec 2025 19:54:13 +0200
+Subject: [PATCH 101/115] gmscompat: add stubs for 16 QPR2
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/java/android/app/supervision/SupervisionManager.java    | 4 ++++
+ .../internal/gmscompat/sysservice/GmcUserManager.java        | 5 +++++
+ 2 files changed, 9 insertions(+)
+
+diff --git a/core/java/android/app/supervision/SupervisionManager.java b/core/java/android/app/supervision/SupervisionManager.java
+index 8070cb707aad..412e670c3d99 100644
+--- a/core/java/android/app/supervision/SupervisionManager.java
++++ b/core/java/android/app/supervision/SupervisionManager.java
+@@ -32,6 +32,7 @@ import android.annotation.SystemService;
+ import android.annotation.TestApi;
+ import android.annotation.UserHandleAware;
+ import android.annotation.UserIdInt;
++import android.app.compat.gms.GmsCompat;
+ import android.app.supervision.flags.Flags;
+ import android.compat.annotation.UnsupportedAppUsage;
+ import android.content.Context;
+@@ -195,6 +196,9 @@ public class SupervisionManager {
+                 return mService.isSupervisionEnabledForUser(userId);
+             } catch (RemoteException e) {
+                 throw e.rethrowFromSystemServer();
++            } catch (SecurityException e) {
++                GmsCompat.catchOrRethrow(e);
++                return false;
+             }
+         }
+         return false;
+diff --git a/core/java/com/android/internal/gmscompat/sysservice/GmcUserManager.java b/core/java/com/android/internal/gmscompat/sysservice/GmcUserManager.java
+index 6ee55008f161..5f8e8206fe0b 100644
+--- a/core/java/com/android/internal/gmscompat/sysservice/GmcUserManager.java
++++ b/core/java/com/android/internal/gmscompat/sysservice/GmcUserManager.java
+@@ -178,6 +178,11 @@ public class GmcUserManager extends UserManager {
+         return Process.myUserHandle();
+     }
+ 
++    @Override
++    public boolean isMainUser() {
++        return true;
++    }
++
+     @Override
+     public UserHandle getBootUser() {
+         return Process.myUserHandle();
+-- 
+2.55.0
+

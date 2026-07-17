@@ -1,0 +1,27 @@
+From 1d15f85d808b8b7fa2b14f5717598bb7e722600c Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Mon, 20 Oct 2025 22:53:06 +0300
+Subject: [PATCH 097/115] gmscompat: adjust to Stub.Proxy binder classes being
+ public
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ media/java/android/media/MediaHTTPConnection.java | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/media/java/android/media/MediaHTTPConnection.java b/media/java/android/media/MediaHTTPConnection.java
+index babc1d58b1a8..c87974ccdbfb 100644
+--- a/media/java/android/media/MediaHTTPConnection.java
++++ b/media/java/android/media/MediaHTTPConnection.java
+@@ -249,7 +249,7 @@ public class MediaHTTPConnection extends IMediaHTTPConnection.Stub {
+                     throw new IOException("concurrently disconnecting");
+                 }
+                 if (noProxy) {
+-                    mConnection = (HttpURLConnection)url.openConnection(Proxy.NO_PROXY);
++                    mConnection = (HttpURLConnection)url.openConnection(java.net.Proxy.NO_PROXY);
+                 } else {
+                     mConnection = (HttpURLConnection)url.openConnection();
+                 }
+-- 
+2.55.0
+

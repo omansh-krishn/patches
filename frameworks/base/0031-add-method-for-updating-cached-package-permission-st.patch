@@ -1,0 +1,119 @@
+From 9dea34d830afaddfcde8171c4956be3022e24564 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Mon, 18 Dec 2023 14:56:03 +0200
+Subject: [PATCH 031/115] add method for updating cached package permission
+ state
+
+Package permission state is updated automatically for all packages after events that might impact
+it, e.g. after package install or uninstall, after storage volume mount, after OS update etc.
+
+On GrapheneOS, per-package permission policy can be changed via GosPackageState packageFlags.
+This new method is needed for updating the cached permission state manually after packageFlags
+change.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/api/system-current.txt                       |  1 +
+ .../android/permission/IPermissionManager.aidl    |  2 ++
+ .../android/permission/PermissionManager.java     |  8 ++++++++
+ .../pm/permission/PermissionManagerService.java   | 15 +++++++++++++++
+ .../PermissionManagerServiceInterface.java        |  2 ++
+ .../access/permission/PermissionService.kt        |  5 +++++
+ 6 files changed, 33 insertions(+)
+
+diff --git a/core/api/system-current.txt b/core/api/system-current.txt
+index cd185c68efd4..353114742790 100644
+--- a/core/api/system-current.txt
++++ b/core/api/system-current.txt
+@@ -12716,6 +12716,7 @@ package android.permission {
+     method @RequiresPermission(android.Manifest.permission.MANAGE_ONE_TIME_PERMISSION_SESSIONS) public void startOneTimePermissionSession(@NonNull String, long, long, int, int);
+     method @RequiresPermission(android.Manifest.permission.MANAGE_ONE_TIME_PERMISSION_SESSIONS) public void stopOneTimePermissionSession(@NonNull String);
+     method @FlaggedApi("android.permission.flags.device_aware_permission_apis_enabled") @RequiresPermission(anyOf={android.Manifest.permission.GRANT_RUNTIME_PERMISSIONS, android.Manifest.permission.REVOKE_RUNTIME_PERMISSIONS}) public void updatePermissionFlags(@NonNull String, @NonNull String, @NonNull String, int, int);
++    method public void updatePermissionState(@NonNull String, int);
+     field @RequiresPermission(android.Manifest.permission.START_REVIEW_PERMISSION_DECISIONS) public static final String ACTION_REVIEW_PERMISSION_DECISIONS = "android.permission.action.REVIEW_PERMISSION_DECISIONS";
+     field public static final String EXTRA_PERMISSION_USAGES = "android.permission.extra.PERMISSION_USAGES";
+     field public static final int PERMISSION_GRANTED = 0; // 0x0
+diff --git a/core/java/android/permission/IPermissionManager.aidl b/core/java/android/permission/IPermissionManager.aidl
+index b37581260bb1..fd7b3522d028 100644
+--- a/core/java/android/permission/IPermissionManager.aidl
++++ b/core/java/android/permission/IPermissionManager.aidl
+@@ -110,6 +110,8 @@ interface IPermissionManager {
+     Map<String, PermissionState> getAllPermissionStates(String packageName, String persistentDeviceId, int userId);
+ 
+     int getPermissionRequestState(String packageName, String permissionName, int deviceId);
++
++    void updatePermissionState(String packageName, int userId);
+ }
+ 
+ /**
+diff --git a/core/java/android/permission/PermissionManager.java b/core/java/android/permission/PermissionManager.java
+index e45a740b8ab9..9929941fbd6f 100644
+--- a/core/java/android/permission/PermissionManager.java
++++ b/core/java/android/permission/PermissionManager.java
+@@ -2241,4 +2241,12 @@ public final class PermissionManager {
+                     + '}';
+         }
+     }
++
++    public void updatePermissionState(@NonNull String packageName, int userId) {
++        try {
++            mPermissionManager.updatePermissionState(packageName, userId);
++        } catch (RemoteException e) {
++            e.rethrowFromSystemServer();
++        }
++    }
+ }
+diff --git a/services/core/java/com/android/server/pm/permission/PermissionManagerService.java b/services/core/java/com/android/server/pm/permission/PermissionManagerService.java
+index 03da50629115..413b0a5ef267 100644
+--- a/services/core/java/com/android/server/pm/permission/PermissionManagerService.java
++++ b/services/core/java/com/android/server/pm/permission/PermissionManagerService.java
+@@ -495,6 +495,21 @@ public class PermissionManagerService extends IPermissionManager.Stub {
+         return result;
+     }
+ 
++    @Override
++    public void updatePermissionState(String packageName, int userId) {
++        mContext.enforceCallingPermission(
++                android.Manifest.permission.GRANT_RUNTIME_PERMISSIONS,
++                "updatePermissionState");
++
++        AndroidPackage pkg = mPackageManagerInt.getPackage(packageName);
++        if (pkg == null) {
++            Slog.w(LOG_TAG, "updatePermissionState: no AndroidPackage for " + packageName);
++            return;
++        }
++
++        mPermissionManagerServiceImpl.updatePermissions(pkg, userId);
++    }
++
+     /* Start of delegate methods to PermissionManagerServiceInterface */
+ 
+     @Override
+diff --git a/services/core/java/com/android/server/pm/permission/PermissionManagerServiceInterface.java b/services/core/java/com/android/server/pm/permission/PermissionManagerServiceInterface.java
+index 92a9d28c1570..0480e31819c7 100644
+--- a/services/core/java/com/android/server/pm/permission/PermissionManagerServiceInterface.java
++++ b/services/core/java/com/android/server/pm/permission/PermissionManagerServiceInterface.java
+@@ -665,4 +665,6 @@ public interface PermissionManagerServiceInterface extends PermissionManagerInte
+     void onPackageUninstalled(@NonNull String packageName, int appId,
+             @NonNull PackageState packageState, @Nullable AndroidPackage pkg,
+             @NonNull List<AndroidPackage> sharedUserPkgs, @CanBeALL @UserIdInt int userId);
++
++    void updatePermissions(@NonNull AndroidPackage pkg, int userId);
+ }
+diff --git a/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt b/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
+index 95cd62774b28..92cc7ac79681 100644
+--- a/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
++++ b/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
+@@ -2878,4 +2878,9 @@ class PermissionService(private val service: AccessCheckingService) :
+         fun getFullerPermission(permissionName: String): String? =
+             FULLER_PERMISSIONS[permissionName]
+     }
++
++    override fun updatePermissions(pkg: AndroidPackage, userId: Int) {
++        // this new version of PermissionService is WIP and is not used yet
++        TODO()
++    }
+ }
+-- 
+2.55.0
+

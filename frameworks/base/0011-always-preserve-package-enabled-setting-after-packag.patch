@@ -1,0 +1,86 @@
+From 1825e819fdc188e617329067f879f9d8e36afeb5 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Mon, 13 Feb 2023 17:59:45 +0200
+Subject: [PATCH 011/115] always preserve package enabled setting after package
+ update
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../java/com/android/server/SystemConfig.java   |  2 ++
+ .../android/server/pm/InstallPackageHelper.java | 17 -----------------
+ .../com/android/server/pm/InstallRequest.java   |  4 ----
+ 3 files changed, 2 insertions(+), 21 deletions(-)
+
+diff --git a/services/core/java/com/android/server/SystemConfig.java b/services/core/java/com/android/server/SystemConfig.java
+index 2dca73ff7864..6a72523c5f5d 100644
+--- a/services/core/java/com/android/server/SystemConfig.java
++++ b/services/core/java/com/android/server/SystemConfig.java
+@@ -2067,6 +2067,8 @@ public class SystemConfig {
+                 addFeature(PackageManager.FEATURE_EROFS_LEGACY, 0);
+             }
+         }
++
++        addFeature("grapheneos.package_update_preserves_package_enabled_setting", 0);
+     }
+ 
+     private @Nullable SignedPackage parseEnhancedConfirmationTrustedPackage(XmlPullParser parser,
+diff --git a/services/core/java/com/android/server/pm/InstallPackageHelper.java b/services/core/java/com/android/server/pm/InstallPackageHelper.java
+index e5f45e15523a..b49a68f05a34 100644
+--- a/services/core/java/com/android/server/pm/InstallPackageHelper.java
++++ b/services/core/java/com/android/server/pm/InstallPackageHelper.java
+@@ -2579,15 +2579,6 @@ final class InstallPackageHelper {
+                     if (DEBUG_INSTALL) {
+                         Slog.d(TAG, "Implicitly enabling system package on upgrade: " + pkgName);
+                     }
+-                    // Enable system package for requested users
+-                    if (!installRequest.isApplicationEnabledSettingPersistent()) {
+-                        for (int origUserId : installedForUsers) {
+-                            if (userId == UserHandle.USER_ALL || userId == origUserId) {
+-                                ps.setEnabled(COMPONENT_ENABLED_STATE_DEFAULT,
+-                                        origUserId, installerPackageName);
+-                            }
+-                        }
+-                    }
+                     // Also convey the prior install/uninstall state
+                     for (int currentUserId : allUsers) {
+                         final boolean installed = ArrayUtils.contains(
+@@ -2629,10 +2620,6 @@ final class InstallPackageHelper {
+                     // be installed and enabled. The caller, however, can explicitly specify to
+                     // keep the existing enabled state.
+                     ps.setInstalled(true, userId);
+-                    if (!installRequest.isApplicationEnabledSettingPersistent()) {
+-                        ps.setEnabled(COMPONENT_ENABLED_STATE_DEFAULT, userId,
+-                                installerPackageName);
+-                    }
+                     // Clear any existing archive state.
+                     mPm.mInstallerService.mPackageArchiver.clearArchiveState(ps, userId);
+ 
+@@ -2675,10 +2662,6 @@ final class InstallPackageHelper {
+                                         UserManager.DISALLOW_DEBUGGING_FEATURES);
+                         if (installedForCurrentUser || !restrictedByPolicy) {
+                             ps.setInstalled(true, currentUserId);
+-                            if (!installRequest.isApplicationEnabledSettingPersistent()) {
+-                                ps.setEnabled(COMPONENT_ENABLED_STATE_DEFAULT, currentUserId,
+-                                        installerPackageName);
+-                            }
+                             // Clear any existing archive state.
+                             mPm.mInstallerService.mPackageArchiver.clearArchiveState(ps,
+                                     currentUserId);
+diff --git a/services/core/java/com/android/server/pm/InstallRequest.java b/services/core/java/com/android/server/pm/InstallRequest.java
+index 7d9db512742f..c5a41e06c739 100644
+--- a/services/core/java/com/android/server/pm/InstallRequest.java
++++ b/services/core/java/com/android/server/pm/InstallRequest.java
+@@ -594,10 +594,6 @@ final class InstallRequest {
+         return mScanResult.mRequest.mRealPkgName;
+     }
+ 
+-    public boolean isApplicationEnabledSettingPersistent() {
+-        return mInstallArgs == null ? false : mInstallArgs.mApplicationEnabledSettingPersistent;
+-    }
+-
+     public boolean isForceQueryableOverride() {
+         return mInstallArgs != null && mInstallArgs.mForceQueryableOverride;
+     }
+-- 
+2.55.0
+

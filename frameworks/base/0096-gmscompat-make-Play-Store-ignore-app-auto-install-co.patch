@@ -1,0 +1,50 @@
+From c68bd7aa0dace82037bc62d6d5ad586c2da634c7 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Wed, 8 Oct 2025 20:49:12 +0300
+Subject: [PATCH 096/115] gmscompat: make Play Store ignore app auto-install
+ config
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../gmscompat/sysservice/GmcPackageManager.java     | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/core/java/com/android/internal/gmscompat/sysservice/GmcPackageManager.java b/core/java/com/android/internal/gmscompat/sysservice/GmcPackageManager.java
+index d9b52ac0d178..39be2e3df379 100644
+--- a/core/java/com/android/internal/gmscompat/sysservice/GmcPackageManager.java
++++ b/core/java/com/android/internal/gmscompat/sysservice/GmcPackageManager.java
+@@ -36,6 +36,7 @@ import android.content.pm.InstallSourceInfo;
+ import android.content.pm.PackageInfo;
+ import android.content.pm.PackageInstaller;
+ import android.content.pm.PackageManager;
++import android.content.pm.ResolveInfo;
+ import android.content.pm.SharedLibraryInfo;
+ import android.content.pm.VersionedPackage;
+ import android.ext.PackageId;
+@@ -52,6 +53,7 @@ import com.android.internal.gmscompat.GmsInfo;
+ import com.android.internal.gmscompat.PlayStoreHooks;
+ 
+ import java.util.ArrayList;
++import java.util.Collections;
+ import java.util.List;
+ import java.util.stream.Collectors;
+ 
+@@ -668,4 +670,15 @@ public class GmcPackageManager extends ApplicationPackageManager {
+             throw new IllegalStateException(e);
+         }
+     }
++
++    @NonNull
++    @Override
++    public List<ResolveInfo> queryBroadcastReceiversAsUser(@NonNull Intent intent, @NonNull ResolveInfoFlags flags, @NonNull UserHandle userHandle) {
++        if ("android.autoinstalls.config.action.PLAY_AUTO_INSTALL".equals(intent.getAction())) {
++            // Play Store reads list of apps to auto-install from APK that matches this filter
++            return Collections.emptyList();
++        }
++
++        return super.queryBroadcastReceiversAsUser(intent, flags, userHandle);
++    }
+ }
+-- 
+2.55.0
+

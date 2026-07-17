@@ -1,0 +1,29 @@
+From ab997e69f7ff20342fec1c2b4ed84c226b6c439d Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Wed, 26 Feb 2025 12:14:37 +0200
+Subject: [PATCH 005/115] add getter for PackageManagerService.mContext
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../java/com/android/server/pm/PackageManagerService.java    | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/services/core/java/com/android/server/pm/PackageManagerService.java b/services/core/java/com/android/server/pm/PackageManagerService.java
+index fb3e19f18a6a..15352c31d15b 100644
+--- a/services/core/java/com/android/server/pm/PackageManagerService.java
++++ b/services/core/java/com/android/server/pm/PackageManagerService.java
+@@ -8312,6 +8312,11 @@ public class PackageManagerService implements PackageSender, TestUtilityService
+         return sRestrictedPermissions;
+     }
+ 
++    @NonNull
++    public Context getContext() {
++        return mContext;
++    }
++
+     @Nullable
+     String getDeveloperVerificationPolicyDelegatePackageName() {
+         return mDeveloperVerificationPolicyDelegatePackage;
+-- 
+2.55.0
+

@@ -1,0 +1,31 @@
+From 9b9b3f20ada09e36031b591dbf73b161d6c7cd79 Mon Sep 17 00:00:00 2001
+From: quh4gko8 <88831734+quh4gko8@users.noreply.github.com>
+Date: Tue, 27 May 2025 15:39:03 +0000
+Subject: [PATCH 083/115] Definition of AppInfoExt flag for apps signed using
+ Play signing
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/java/android/ext/AppInfoExtFlag.java | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/core/java/android/ext/AppInfoExtFlag.java b/core/java/android/ext/AppInfoExtFlag.java
+index 917f24769758..0a8f0149ae59 100644
+--- a/core/java/android/ext/AppInfoExtFlag.java
++++ b/core/java/android/ext/AppInfoExtFlag.java
+@@ -10,10 +10,12 @@ import java.lang.annotation.RetentionPolicy;
+ @SystemApi
+ public interface AppInfoExtFlag {
+     /* SysApi */ int HAS_GMSCORE_CLIENT_LIBRARY = 0;
++    /** @hide */ int HAS_PLAY_STORE_SOURCE_STAMP_ON_APK_CERTS = 1;
+ 
+     /** @hide */
+     @IntDef(value = {
+             HAS_GMSCORE_CLIENT_LIBRARY,
++            HAS_PLAY_STORE_SOURCE_STAMP_ON_APK_CERTS,
+     })
+     @Retention(RetentionPolicy.SOURCE)
+     @interface Enum {}
+-- 
+2.55.0
+

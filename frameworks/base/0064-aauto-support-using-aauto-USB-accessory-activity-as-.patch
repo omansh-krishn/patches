@@ -1,0 +1,48 @@
+From 55628146ed4ee1a1b096da726adee8404e6bc7f5 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Wed, 20 Dec 2023 12:23:08 +0200
+Subject: [PATCH 064/115] aauto: support using aauto USB accessory activity as
+ a default activity
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../usb/UsbProfileGroupSettingsManager.java       | 15 ++++++++++++---
+ 1 file changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/services/usb/java/com/android/server/usb/UsbProfileGroupSettingsManager.java b/services/usb/java/com/android/server/usb/UsbProfileGroupSettingsManager.java
+index 6d53c274cdf4..92fa72ac9bc2 100644
+--- a/services/usb/java/com/android/server/usb/UsbProfileGroupSettingsManager.java
++++ b/services/usb/java/com/android/server/usb/UsbProfileGroupSettingsManager.java
+@@ -66,6 +66,7 @@ import com.android.internal.util.XmlUtils;
+ import com.android.internal.util.dump.DualDumpOutputStream;
+ import com.android.modules.utils.TypedXmlPullParser;
+ import com.android.modules.utils.TypedXmlSerializer;
++import com.android.server.pm.ext.AndroidAutoHooks;
+ import com.android.server.usb.flags.Flags;
+ import com.android.server.utils.EventLogger;
+ 
+@@ -1173,10 +1174,18 @@ public class UsbProfileGroupSettingsManager {
+                 if (mDisablePermissionDialogs) {
+                     return activityInfo;
+                 }
++
++                ApplicationInfo ai = activityInfo.applicationInfo;
++                if (ai == null) {
++                    return null;
++                }
++
+                 // System apps are considered default unless there are other matches
+-                if (activityInfo.applicationInfo != null
+-                        && (activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM)
+-                                != 0) {
++                if ((ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0) {
++                    return activityInfo;
++                }
++
++                if (AndroidAutoHooks.isAndroidAutoWithGrantedBasePrivPerms(ai.packageName, UserHandle.getUserId(ai.uid))) {
+                     return activityInfo;
+                 }
+             }
+-- 
+2.55.0
+

@@ -1,0 +1,62 @@
+From d325b83554502b71ac00e9ea593a539f8b1df6ea Mon Sep 17 00:00:00 2001
+From: quh4gko8 <88831734+quh4gko8@users.noreply.github.com>
+Date: Fri, 3 Nov 2023 15:28:07 +0000
+Subject: [PATCH 073/115] Do not use filter calling uid parameter originally
+ intended for instant apps
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../java/com/android/server/wm/ActivityStarter.java    | 10 +---------
+ .../android/server/wm/ActivityTaskManagerService.java  |  1 -
+ 2 files changed, 1 insertion(+), 10 deletions(-)
+
+diff --git a/services/core/java/com/android/server/wm/ActivityStarter.java b/services/core/java/com/android/server/wm/ActivityStarter.java
+index 0c92102df166..6232df9b0237 100644
+--- a/services/core/java/com/android/server/wm/ActivityStarter.java
++++ b/services/core/java/com/android/server/wm/ActivityStarter.java
+@@ -537,7 +537,6 @@ class ActivityStarter {
+             avoidMoveToFront = request.avoidMoveToFront;
+             allowPendingRemoteAnimationRegistryLookup
+                     = request.allowPendingRemoteAnimationRegistryLookup;
+-            filterCallingUid = request.filterCallingUid;
+             originatingPendingIntent = request.originatingPendingIntent;
+             allowBalExemptionForSystemProcess = request.allowBalExemptionForSystemProcess;
+             freezeScreen = request.freezeScreen;
+@@ -1768,9 +1767,7 @@ class ActivityStarter {
+      */
+     static int computeResolveFilterUid(int customCallingUid, int actualCallingUid,
+             int filterCallingUid) {
+-        return filterCallingUid != UserHandle.USER_NULL
+-                ? filterCallingUid
+-                : (customCallingUid >= 0 ? customCallingUid : actualCallingUid);
++        return customCallingUid >= 0 ? customCallingUid : actualCallingUid;
+     }
+ 
+     /**
+@@ -3664,11 +3661,6 @@ class ActivityStarter {
+         return this;
+     }
+ 
+-    ActivityStarter setFilterCallingUid(int filterCallingUid) {
+-        mRequest.filterCallingUid = filterCallingUid;
+-        return this;
+-    }
+-
+     ActivityStarter setComponentSpecified(boolean componentSpecified) {
+         mRequest.componentSpecified = componentSpecified;
+         return this;
+diff --git a/services/core/java/com/android/server/wm/ActivityTaskManagerService.java b/services/core/java/com/android/server/wm/ActivityTaskManagerService.java
+index d4055298bd2d..ed2a992c8950 100644
+--- a/services/core/java/com/android/server/wm/ActivityTaskManagerService.java
++++ b/services/core/java/com/android/server/wm/ActivityTaskManagerService.java
+@@ -1742,7 +1742,6 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
+                     .setActivityOptions(createSafeActivityOptionsWithBalAllowed(bOptions))
+                     .setUserId(userId)
+                     .setIgnoreTargetSecurity(ignoreTargetSecurity)
+-                    .setFilterCallingUid(isResolver ? 0 /* system */ : targetUid)
+                     // The target may well be in the background, which would normally prevent it
+                     // from starting an activity. Here we definitely want the start to succeed.
+                     .setAllowBalExemptionForSystemProcess(true)
+-- 
+2.55.0
+

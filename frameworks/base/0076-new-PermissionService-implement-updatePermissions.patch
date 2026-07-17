@@ -1,0 +1,89 @@
+From a96e73e4e0157e5a0a6e135ab9bb42f97373e5c9 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sat, 10 Aug 2024 17:58:09 +0300
+Subject: [PATCH 076/115] new PermissionService: implement updatePermissions()
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../server/pm/permission/PermissionManagerService.java   | 8 ++++----
+ .../pm/permission/PermissionManagerServiceInterface.java | 3 ++-
+ .../access/permission/AppIdPermissionPolicy.kt           | 2 +-
+ .../permission/access/permission/PermissionService.kt    | 9 ++++++---
+ 4 files changed, 13 insertions(+), 9 deletions(-)
+
+diff --git a/services/core/java/com/android/server/pm/permission/PermissionManagerService.java b/services/core/java/com/android/server/pm/permission/PermissionManagerService.java
+index 413b0a5ef267..ee7e7d560b27 100644
+--- a/services/core/java/com/android/server/pm/permission/PermissionManagerService.java
++++ b/services/core/java/com/android/server/pm/permission/PermissionManagerService.java
+@@ -501,13 +501,13 @@ public class PermissionManagerService extends IPermissionManager.Stub {
+                 android.Manifest.permission.GRANT_RUNTIME_PERMISSIONS,
+                 "updatePermissionState");
+ 
+-        AndroidPackage pkg = mPackageManagerInt.getPackage(packageName);
+-        if (pkg == null) {
+-            Slog.w(LOG_TAG, "updatePermissionState: no AndroidPackage for " + packageName);
++        PackageState packageState = mPackageManagerInt.getPackageStateInternal(packageName);
++        if (packageState == null) {
++            Slog.w(LOG_TAG, "updatePermissionState: no PackageState for " + packageName);
+             return;
+         }
+ 
+-        mPermissionManagerServiceImpl.updatePermissions(pkg, userId);
++        mPermissionManagerServiceImpl.updatePermissions(packageState, userId);
+     }
+ 
+     /* Start of delegate methods to PermissionManagerServiceInterface */
+diff --git a/services/core/java/com/android/server/pm/permission/PermissionManagerServiceInterface.java b/services/core/java/com/android/server/pm/permission/PermissionManagerServiceInterface.java
+index 0480e31819c7..f51b9c8e0374 100644
+--- a/services/core/java/com/android/server/pm/permission/PermissionManagerServiceInterface.java
++++ b/services/core/java/com/android/server/pm/permission/PermissionManagerServiceInterface.java
+@@ -32,6 +32,7 @@ import android.permission.PermissionManagerInternal;
+ 
+ import com.android.server.pm.pkg.AndroidPackage;
+ import com.android.server.pm.pkg.PackageState;
++import com.android.server.pm.pkg.PackageStateInternal;
+ 
+ import java.io.FileDescriptor;
+ import java.io.PrintWriter;
+@@ -666,5 +667,5 @@ public interface PermissionManagerServiceInterface extends PermissionManagerInte
+             @NonNull PackageState packageState, @Nullable AndroidPackage pkg,
+             @NonNull List<AndroidPackage> sharedUserPkgs, @CanBeALL @UserIdInt int userId);
+ 
+-    void updatePermissions(@NonNull AndroidPackage pkg, int userId);
++    void updatePermissions(@NonNull PackageState packageState, int userId);
+ }
+diff --git a/services/permission/java/com/android/server/permission/access/permission/AppIdPermissionPolicy.kt b/services/permission/java/com/android/server/permission/access/permission/AppIdPermissionPolicy.kt
+index e61cb9d7a992..685bcaa84eee 100644
+--- a/services/permission/java/com/android/server/permission/access/permission/AppIdPermissionPolicy.kt
++++ b/services/permission/java/com/android/server/permission/access/permission/AppIdPermissionPolicy.kt
+@@ -941,7 +941,7 @@ class AppIdPermissionPolicy : SchemePolicy() {
+         }
+     }
+ 
+-    private fun MutateStateScope.evaluateAllPermissionStatesForPackageAndUser(
++    fun MutateStateScope.evaluateAllPermissionStatesForPackageAndUser(
+         packageState: PackageState,
+         userId: Int,
+         installedPackageState: PackageState?,
+diff --git a/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt b/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
+index 64179f36ec5d..4ece72dc0487 100644
+--- a/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
++++ b/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
+@@ -2887,8 +2887,11 @@ class PermissionService(private val service: AccessCheckingService) :
+             FULLER_PERMISSIONS[permissionName]
+     }
+ 
+-    override fun updatePermissions(pkg: AndroidPackage, userId: Int) {
+-        // this new version of PermissionService is WIP and is not used yet
+-        TODO()
++    override fun updatePermissions(pkgState: PackageState, userId: Int) {
++        service.mutateState {
++            with(policy) {
++                evaluateAllPermissionStatesForPackageAndUser(pkgState, userId, null)
++            }
++        }
+     }
+ }
+-- 
+2.55.0
+

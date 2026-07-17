@@ -1,0 +1,54 @@
+From 46f4d74a7af61c00d3b39ac8955d2d5a67d6fa9b Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Mon, 13 Jan 2025 18:25:03 +0200
+Subject: [PATCH 010/115] make Context.getUser() part of system API
+
+It's useful for APIs that require specifying the user explicitly.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/api/module-lib-current.txt        | 1 -
+ core/api/system-current.txt            | 1 +
+ core/java/android/content/Context.java | 2 +-
+ 3 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/core/api/module-lib-current.txt b/core/api/module-lib-current.txt
+index 23e18b9ff5a1..1aeffa15534e 100644
+--- a/core/api/module-lib-current.txt
++++ b/core/api/module-lib-current.txt
+@@ -99,7 +99,6 @@ package android.content {
+   public abstract class Context {
+     method @NonNull public android.content.Context createContextForSdkInSandbox(@NonNull android.content.pm.ApplicationInfo, int) throws android.content.pm.PackageManager.NameNotFoundException;
+     method @NonNull public android.os.IBinder getProcessToken();
+-    method @NonNull public android.os.UserHandle getUser();
+     field @FlaggedApi("android.os.profiling.anomaly.flags.anomaly_detector_core") public static final String ANOMALY_DETECTOR_SERVICE = "anomaly_detector";
+     field @FlaggedApi("android.app.ondeviceintelligence.flags.enable_on_device_intelligence_module") public static final int BIND_FOREGROUND_SERVICE = 67108864; // 0x4000000
+     field public static final String PAC_PROXY_SERVICE = "pac_proxy";
+diff --git a/core/api/system-current.txt b/core/api/system-current.txt
+index 40b59d2c4dcf..f43b273deea6 100644
+--- a/core/api/system-current.txt
++++ b/core/api/system-current.txt
+@@ -4023,6 +4023,7 @@ package android.content {
+     method public abstract android.content.Context createCredentialProtectedStorageContext();
+     method @NonNull public android.content.Context createPackageContextAsUser(@NonNull String, int, @NonNull android.os.UserHandle) throws android.content.pm.PackageManager.NameNotFoundException;
+     method @Nullable public abstract java.io.File getPreloadsFileCache();
++    method @NonNull public android.os.UserHandle getUser();
+     method public abstract boolean isCredentialProtectedStorage();
+     method @Nullable @RequiresPermission(android.Manifest.permission.INTERACT_ACROSS_USERS_FULL) public android.content.Intent registerReceiverForAllUsers(@Nullable android.content.BroadcastReceiver, @NonNull android.content.IntentFilter, @Nullable String, @Nullable android.os.Handler);
+     method @Nullable @RequiresPermission(android.Manifest.permission.INTERACT_ACROSS_USERS_FULL) public android.content.Intent registerReceiverForAllUsers(@Nullable android.content.BroadcastReceiver, @NonNull android.content.IntentFilter, @Nullable String, @Nullable android.os.Handler, int);
+diff --git a/core/java/android/content/Context.java b/core/java/android/content/Context.java
+index f794f55f050f..7c308f95bb01 100644
+--- a/core/java/android/content/Context.java
++++ b/core/java/android/content/Context.java
+@@ -8034,7 +8034,7 @@ public abstract class Context {
+      * @hide
+      */
+     @NonNull
+-    @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
++    @SystemApi
+     @TestApi
+     @RavenwoodSupported(type = SupportType.SUBCLASS, subclass = "ContextImpl")
+     public @CanBeALL @CanBeCURRENT UserHandle getUser() {
+-- 
+2.55.0
+

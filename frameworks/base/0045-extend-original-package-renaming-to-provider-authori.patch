@@ -1,0 +1,74 @@
+From b596d56cf0515c2c7916e173f68c4d96a8d1ed61 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sat, 5 Nov 2022 21:23:26 +0200
+Subject: [PATCH 045/115] extend original-package renaming to provider
+ authorities for Vanadium
+
+In the general case, ContentProvider authorities can't be renamed because they aren't required to be
+based on the package name.
+
+Chromium always forms ContentProvider authorities by prefixing them with its package name, and
+relies on this invariant in code.
+
+When its package is renamed by original-package handling code, statements like
+String authority = context.getPackageName() + CONSTANT
+become invalid.
+
+Add a special-case for Vanadium to fix this.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../internal/pm/parsing/pkg/PackageImpl.java  | 35 ++++++++++++++++++-
+ 1 file changed, 34 insertions(+), 1 deletion(-)
+
+diff --git a/core/java/com/android/internal/pm/parsing/pkg/PackageImpl.java b/core/java/com/android/internal/pm/parsing/pkg/PackageImpl.java
+index 158b1d561ff5..34224eaefdaa 100644
+--- a/core/java/com/android/internal/pm/parsing/pkg/PackageImpl.java
++++ b/core/java/com/android/internal/pm/parsing/pkg/PackageImpl.java
+@@ -2998,9 +2998,42 @@ public class PackageImpl implements ParsedPackage, AndroidPackageInternal,
+             ComponentMutateUtils.setPackageName(receivers.get(index), this.packageName);
+         }
+ 
++        final String legacyVanadiumPkgName = "org.chromium.chrome";
++        final String realVanadiumPkgName = "app.vanadium.browser";
++
++        final boolean isLegacyVanadiumPkgName = legacyVanadiumPkgName.equals(packageName);
++
++        if (isLegacyVanadiumPkgName) {
++            if (!getManifestPackageName().equals(realVanadiumPkgName)) {
++                throw new IllegalStateException("unexpected manifestPackageName: " +
++                        "expected " + realVanadiumPkgName + ", got " + getManifestPackageName());
++            }
++        }
++
+         int providersSize = providers.size();
+         for (int index = 0; index < providersSize; index++) {
+-            ComponentMutateUtils.setPackageName(providers.get(index), this.packageName);
++            ParsedProvider provider = providers.get(index);
++            ComponentMutateUtils.setPackageName(provider, this.packageName);
++
++            if (isLegacyVanadiumPkgName) {
++                // method name "getAuthority" is misleading: it may return multiple
++                // ';'-separated authorities
++                final String separator = ";";
++                String[] authorities = provider.getAuthority().split(separator);
++
++                for (int i = 0; i < authorities.length; ++i) {
++                    String authority = authorities[i];
++                    if (!authority.startsWith(realVanadiumPkgName)) {
++                        // all Chromium ContentProvider authorities are prefixed with manifest package name
++                        throw new IllegalStateException("unexpected Vanadium ContentProvider authority " + authority);
++                    }
++
++                    authorities[i] = authority.replaceFirst(realVanadiumPkgName, legacyVanadiumPkgName);
++                }
++
++                String renamedAuthorities = String.join(separator, authorities);
++                ComponentMutateUtils.setAuthority(provider, renamedAuthorities);
++            }
+         }
+ 
+         int servicesSize = services.size();
+-- 
+2.55.0
+

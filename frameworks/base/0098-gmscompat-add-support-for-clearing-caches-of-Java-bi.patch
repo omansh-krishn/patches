@@ -1,0 +1,181 @@
+From 45ae37b3123fa9824e9b08f14eb8f277890c1e51 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Mon, 20 Oct 2025 22:53:06 +0300
+Subject: [PATCH 098/115] gmscompat: add support for clearing caches of Java
+ binder wrappers
+
+This is needed for overriding binder wrappers via GmsCompatLib.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/java/android/app/ActivityManager.java    |  5 +++
+ core/java/android/app/ActivityThread.java     |  5 +++
+ .../android/app/SystemServiceRegistry.java    | 39 ++++++++++++++++++-
+ .../display/DisplayManagerGlobal.java         |  6 +++
+ core/java/android/util/Singleton.java         |  6 +++
+ .../view/inputmethod/InputMethodManager.java  |  7 ++++
+ 6 files changed, 67 insertions(+), 1 deletion(-)
+
+diff --git a/core/java/android/app/ActivityManager.java b/core/java/android/app/ActivityManager.java
+index 4aa55e734dcb..697a0a2fe504 100644
+--- a/core/java/android/app/ActivityManager.java
++++ b/core/java/android/app/ActivityManager.java
+@@ -6034,6 +6034,11 @@ public class ActivityManager {
+         return IActivityManagerSingleton.get();
+     }
+ 
++    /** @hide */
++    public static void clearCachedService() {
++        IActivityManagerSingleton.clear();
++    }
++
+     private static IActivityTaskManager getTaskService() {
+         return ActivityTaskManager.getService();
+     }
+diff --git a/core/java/android/app/ActivityThread.java b/core/java/android/app/ActivityThread.java
+index 20e3d0e1f323..602980cd6116 100644
+--- a/core/java/android/app/ActivityThread.java
++++ b/core/java/android/app/ActivityThread.java
+@@ -3145,6 +3145,11 @@ public final class ActivityThread extends ClientTransactionHandler
+         return sPackageManager;
+     }
+ 
++    /** @hide */
++    public static void clearCachedPackageManager() {
++        sPackageManager = null;
++    }
++
+     /** Returns the permission manager */
+     public static IPermissionManager getPermissionManager() {
+         if (sPermissionManager != null) {
+diff --git a/core/java/android/app/SystemServiceRegistry.java b/core/java/android/app/SystemServiceRegistry.java
+index 6d996351f070..b9a1ebe93bcf 100644
+--- a/core/java/android/app/SystemServiceRegistry.java
++++ b/core/java/android/app/SystemServiceRegistry.java
+@@ -628,7 +628,17 @@ public final class SystemServiceRegistry {
+             @Override
+             public InputMethodManager getService(ContextImpl ctx) {
+                 return InputMethodManager.forContext(ctx.getOuterContext());
+-            }});
++            }
++
++            @Override
++            public void clearCache(ContextImpl ctx) {
++                // clearCache() is expected to be called at an early phase of app process init,
++                // before InputMethodManager is fetched
++                if (!InputMethodManager.isInstanceCacheEmpty()) {
++                    Log.e(TAG, "ignoring clearCache() for INPUT_METHOD_SERVICE");
++                }
++            }
++        });
+ 
+         registerService(Context.TEXT_SERVICES_MANAGER_SERVICE, TextServicesManager.class,
+                 new CachedServiceFetcher<TextServicesManager>() {
+@@ -2057,6 +2067,15 @@ public final class SystemServiceRegistry {
+         return new Object[sServiceCacheSize];
+     }
+ 
++    /** @hide */
++    public static void clearServiceCache(Context ctx) {
++        for (ServiceFetcher fetcher : SYSTEM_SERVICE_FETCHERS.values()) {
++            if (ctx instanceof ContextImpl ctxImpl) {
++                fetcher.clearCache(ctxImpl);
++            }
++        }
++    }
++
+     @RavenwoodKeep
+     private static ServiceFetcher<?> getSystemServiceFetcher(String name) {
+         if (name == null) {
+@@ -2482,6 +2501,8 @@ public final class SystemServiceRegistry {
+     static abstract interface ServiceFetcher<T> {
+         T getService(ContextImpl ctx);
+ 
++        void clearCache(ContextImpl ctx);
++
+         /**
+          * Should this service fetcher support being fetched via {@link #getSystemService(String)},
+          * without a Context?
+@@ -2600,6 +2621,15 @@ public final class SystemServiceRegistry {
+             return ret;
+         }
+ 
++        @Override
++        public void clearCache(ContextImpl ctx) {
++            final Object[] cache = ctx.mServiceCache;
++            synchronized (cache) {
++                cache[mCacheIndex] = null;
++                ctx.mServiceInitializationStateArray[mCacheIndex] = ContextImpl.STATE_UNINITIALIZED;
++            }
++        }
++
+         public abstract T createService(ContextImpl ctx) throws ServiceNotFoundException;
+ 
+         // Services that explicitly use a Context can never be fetched without one.
+@@ -2652,6 +2682,13 @@ public final class SystemServiceRegistry {
+             }
+         }
+ 
++        @Override
++        public void clearCache(ContextImpl ctx) {
++            synchronized (StaticServiceFetcher.this) {
++                mCachedInstance = null;
++            }
++        }
++
+         protected boolean isServiceEnabled(ContextImpl ctx) {
+             return true;
+         }
+diff --git a/core/java/android/hardware/display/DisplayManagerGlobal.java b/core/java/android/hardware/display/DisplayManagerGlobal.java
+index 2471b0702a9c..a182d8023ac3 100644
+--- a/core/java/android/hardware/display/DisplayManagerGlobal.java
++++ b/core/java/android/hardware/display/DisplayManagerGlobal.java
+@@ -236,6 +236,12 @@ public final class DisplayManagerGlobal {
+         }
+     }
+ 
++    public static void clearCachedInstance() {
++        synchronized (DisplayManagerGlobal.class) {
++            sInstance = null;
++        }
++    }
++
+     /**
+      * Get information about a particular logical display.
+      *
+diff --git a/core/java/android/util/Singleton.java b/core/java/android/util/Singleton.java
+index d9f397445f93..f7394bb56a71 100644
+--- a/core/java/android/util/Singleton.java
++++ b/core/java/android/util/Singleton.java
+@@ -50,4 +50,10 @@ public abstract class Singleton<T> {
+         }
+         return instance;
+     }
++
++    public void clear() {
++        synchronized (this) {
++            mInstance = null;
++        }
++    }
+ }
+diff --git a/core/java/android/view/inputmethod/InputMethodManager.java b/core/java/android/view/inputmethod/InputMethodManager.java
+index f6c61140201e..71dc8775d2c9 100644
+--- a/core/java/android/view/inputmethod/InputMethodManager.java
++++ b/core/java/android/view/inputmethod/InputMethodManager.java
+@@ -1714,6 +1714,13 @@ public final class InputMethodManager {
+         }
+     }
+ 
++    /** @hide */
++    public static boolean isInstanceCacheEmpty() {
++        synchronized (sLock) {
++            return sInstanceMap.size() == 0;
++        }
++    }
++
+     /**
+      * Deprecated. Do not use.
+      *
+-- 
+2.55.0
+

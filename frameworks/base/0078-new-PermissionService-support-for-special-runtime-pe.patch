@@ -1,0 +1,325 @@
+From 34909134299c249fa066da9ac427b21f00ea464e Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sun, 11 Aug 2024 10:11:20 +0300
+Subject: [PATCH 078/115] new PermissionService: support for special runtime
+ permissions
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../android/content/pm/IPackageInstaller.aidl |  3 ++
+ .../android/content/pm/PackageInstaller.java  | 38 ++++++++++++++-----
+ .../server/pm/PackageInstallerService.java    | 13 +++++++
+ .../server/pm/PackageInstallerSession.java    | 18 +++++++++
+ .../permission/AppIdPermissionPolicy.kt       | 16 +++++++-
+ .../access/permission/PermissionService.kt    | 37 +++++++++++++++---
+ 6 files changed, 110 insertions(+), 15 deletions(-)
+
+diff --git a/core/java/android/content/pm/IPackageInstaller.aidl b/core/java/android/content/pm/IPackageInstaller.aidl
+index 3cfad302420d..247e51be383f 100644
+--- a/core/java/android/content/pm/IPackageInstaller.aidl
++++ b/core/java/android/content/pm/IPackageInstaller.aidl
+@@ -67,6 +67,9 @@ interface IPackageInstaller {
+     @EnforcePermission("INSTALL_PACKAGES")
+     void setPermissionsResult(int sessionId, boolean accepted);
+ 
++    @EnforcePermission("INSTALL_GRANT_RUNTIME_PERMISSIONS")
++    void updatePermissionStates(int sessionId, in String[] permissionNames, in int[] states);
++
+     void bypassNextStagedInstallerCheck(boolean value);
+ 
+     void bypassNextAllowedApexUpdateCheck(boolean value);
+diff --git a/core/java/android/content/pm/PackageInstaller.java b/core/java/android/content/pm/PackageInstaller.java
+index 2d85c78c3e2e..e9b9f283571d 100644
+--- a/core/java/android/content/pm/PackageInstaller.java
++++ b/core/java/android/content/pm/PackageInstaller.java
+@@ -1448,6 +1448,16 @@ public class PackageInstaller {
+         }
+     }
+ 
++    /** @hide */
++    @RequiresPermission(Manifest.permission.INSTALL_GRANT_RUNTIME_PERMISSIONS)
++    public void updatePermissionStates(int sessionId, String[] permissionNames, int[] states) {
++        try {
++            mInstaller.updatePermissionStates(sessionId, permissionNames, states);
++        } catch (RemoteException e) {
++            throw e.rethrowFromSystemServer();
++        }
++    }
++
+     /**
+      * Check if install constraints are satisfied for the given packages.
+      *
+@@ -3209,7 +3219,7 @@ public class PackageInstaller {
+         @Nullable
+         public PersistableBundle extensionParams;
+ 
+-        private final ArrayMap<String, Integer> mPermissionStates;
++        private volatile ArrayMap<String, Integer> mPermissionStates;
+         /**
+          * {@hide}
+          *
+@@ -3494,12 +3504,19 @@ public class PackageInstaller {
+         @NonNull
+         public SessionParams setPermissionState(@NonNull String permissionName,
+                 @PermissionState int state) {
++            setPermissionState(mPermissionStates, permissionName, state);
++            return this;
++        }
++
++        /** @hide */
++        public static void setPermissionState(ArrayMap<String, Integer> states,
++                  @NonNull String permissionName, @PermissionState int state) {
+             if (TextUtils.isEmpty(permissionName)) {
+                 throw new IllegalArgumentException("Provided permissionName cannot be "
+                         + (permissionName == null ? "null" : "empty"));
+             }
+             if (state != PERMISSION_STATE_DEFAULT
+-                    && !validatePermissionStates(Set.of(permissionName))) {
++                    && !validatePermissionStates(states, Set.of(permissionName))) {
+                 throw new IllegalArgumentException(
+                         "Permissions states exceeds size limits total size limit of "
+                                 + MAX_PERMISSION_STATES_SIZE + " in length");
+@@ -3507,22 +3524,20 @@ public class PackageInstaller {
+ 
+             switch (state) {
+                 case PERMISSION_STATE_DEFAULT:
+-                    mPermissionStates.remove(permissionName);
++                    states.remove(permissionName);
+                     break;
+                 case PERMISSION_STATE_GRANTED:
+                 case PERMISSION_STATE_DENIED:
+-                    mPermissionStates.put(permissionName, state);
++                    states.put(permissionName, state);
+                     break;
+                 default:
+                     throw new IllegalArgumentException("Unexpected permission state int: " + state);
+             }
+-
+-            return this;
+         }
+ 
+-        private boolean validatePermissionStates(Collection<String> permissionNames) {
++        private static boolean validatePermissionStates(ArrayMap<String, Integer> permissionStates, Collection<String> permissionNames) {
+             int totalLength = 0;
+-            for (String permission : mPermissionStates.keySet()) {
++            for (String permission : permissionStates.keySet()) {
+                 totalLength += permission.length();
+             }
+             for (String permission : permissionNames) {
+@@ -3536,7 +3551,7 @@ public class PackageInstaller {
+                 Collection<String> denyPermissions) {
+             Set<String> newPermissions = new HashSet<>(grantPermissions);
+             newPermissions.addAll(denyPermissions);
+-            if (!validatePermissionStates(newPermissions)) {
++            if (!validatePermissionStates(mPermissionStates, newPermissions)) {
+                 throw new IllegalArgumentException(
+                         "Permissions states exceeds size limits total size limit of "
+                                 + MAX_PERMISSION_STATES_SIZE + " in length");
+@@ -4045,6 +4060,11 @@ public class PackageInstaller {
+             return mPermissionStates;
+         }
+ 
++        /** @hide */
++        public void replacePermissionStates(ArrayMap<String, Integer> states) {
++            mPermissionStates = states;
++        }
++
+         /** @hide */
+         @Nullable
+         public String[] getLegacyGrantedRuntimePermissions() {
+diff --git a/services/core/java/com/android/server/pm/PackageInstallerService.java b/services/core/java/com/android/server/pm/PackageInstallerService.java
+index aa1b9f9e2e29..1a55e8ab9655 100644
+--- a/services/core/java/com/android/server/pm/PackageInstallerService.java
++++ b/services/core/java/com/android/server/pm/PackageInstallerService.java
+@@ -1709,6 +1709,19 @@ public class PackageInstallerService extends IPackageInstaller.Stub implements
+         }
+     }
+ 
++    @android.annotation.EnforcePermission(android.Manifest.permission.INSTALL_GRANT_RUNTIME_PERMISSIONS)
++    @Override
++    public void updatePermissionStates(int sessionId, String[] permissionNames, int[] states) {
++        updatePermissionStates_enforcePermission();
++
++        synchronized (mSessions) {
++            PackageInstallerSession session = mSessions.get(sessionId);
++            if (session != null) {
++                session.updatePermissionStates(permissionNames, states);
++            }
++        }
++    }
++
+     private boolean isValidForInstallConstraints(PackageStateInternal ps,
+             String installerPackageName, int installerUid, String packageName) {
+         final var snapshot = mPm.snapshotComputer();
+diff --git a/services/core/java/com/android/server/pm/PackageInstallerSession.java b/services/core/java/com/android/server/pm/PackageInstallerSession.java
+index 2adeaa0ed3ec..7be54b0051e5 100644
+--- a/services/core/java/com/android/server/pm/PackageInstallerSession.java
++++ b/services/core/java/com/android/server/pm/PackageInstallerSession.java
+@@ -7302,4 +7302,22 @@ public class PackageInstallerSession extends IPackageInstallerSession.Stub {
+                 initialVerificationPolicy, currentVerificationPolicy, installDependencyHelper,
+                 /* restoredOnReboot= */ true);
+     }
++
++    void updatePermissionStates(String[] permissionNames, int[] states) {
++        int num = permissionNames.length;
++        if (num != states.length) {
++            throw new IllegalArgumentException("array length mismatch");
++        }
++
++        synchronized (mLock) {
++            ArrayMap<String, Integer> updatedStates = new ArrayMap<>(params.getPermissionStates());
++            for (int i = 0; i < num; ++i) {
++                PackageInstaller.SessionParams.setPermissionState(updatedStates,
++                        permissionNames[i], states[i]);
++            }
++            params.replacePermissionStates(updatedStates);
++        }
++
++        mCallback.onSessionChanged(this);
++    }
+ }
+diff --git a/services/permission/java/com/android/server/permission/access/permission/AppIdPermissionPolicy.kt b/services/permission/java/com/android/server/permission/access/permission/AppIdPermissionPolicy.kt
+index 3e91d82b6cdb..d178414245e7 100644
+--- a/services/permission/java/com/android/server/permission/access/permission/AppIdPermissionPolicy.kt
++++ b/services/permission/java/com/android/server/permission/access/permission/AppIdPermissionPolicy.kt
+@@ -21,6 +21,7 @@ import android.content.pm.PackageManager
+ import android.content.pm.PermissionGroupInfo
+ import android.content.pm.PermissionInfo
+ import android.content.pm.SigningDetails
++import android.content.pm.SpecialRuntimePermAppUtils
+ import android.health.connect.HealthPermissions
+ import android.os.Build
+ import android.permission.flags.Flags
+@@ -47,6 +48,8 @@ import com.android.server.pm.KnownPackages
+ import com.android.server.pm.ext.PackageExt
+ import com.android.server.pm.ext.PackageHooks
+ import com.android.server.pm.parsing.PackageInfoUtils
++import com.android.server.pm.permission.SpecialRuntimePermUtils
++import com.android.server.pm.permission.SpecialRuntimePermUtils.isSpecialRuntimePermission
+ import com.android.server.pm.pkg.AndroidPackage
+ import com.android.server.pm.pkg.PackageState
+ import libcore.util.EmptyArray
+@@ -298,6 +301,9 @@ class AppIdPermissionPolicy : SchemePolicy() {
+             if (oldFlags.hasAnyBit(SYSTEM_OR_POLICY_FIXED_MASK)) {
+                 return@forEach
+             }
++            if (isSpecialRuntimePermission(permissionName)) {
++                return@forEach
++            }
+             var newFlags = oldFlags
+             val isSystemOrInstalled =
+                 packageState.isSystem || packageState.getUserStateOrDefault(userId).isInstalled
+@@ -1146,7 +1152,7 @@ class AppIdPermissionPolicy : SchemePolicy() {
+                     packageState ->
+                     targetSdkVersion.coerceAtMost(packageState.androidPackage!!.targetSdkVersion)
+                 }
+-            if (targetSdkVersion < Build.VERSION_CODES.M) {
++            if (targetSdkVersion < Build.VERSION_CODES.M && !isSpecialRuntimePermission(permissionName)) {
+                 if (permission.isRuntimeOnly) {
+                     // Different from the old implementation, which simply skips a runtime-only
+                     // permission, we now only allow holding on to the restriction related flags,
+@@ -1291,6 +1297,14 @@ class AppIdPermissionPolicy : SchemePolicy() {
+                 } else {
+                     newFlags andInv PermissionFlags.SOFT_RESTRICTED
+                 }
++
++
++            if (!newFlags.hasBits(PermissionFlags.USER_SET)
++                    && isSpecialRuntimePermission(permissionName)
++                    && requestingPackageStates.anyIndexed { _, it -> it.isSystem }) {
++                newFlags = newFlags or PermissionFlags.RUNTIME_GRANTED
++            }
++
+             setPermissionFlags(appId, userId, permissionName, newFlags)
+         } else {
+             Slog.e(
+diff --git a/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt b/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
+index 3aaacc113b4f..a7afbdf01def 100644
+--- a/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
++++ b/services/permission/java/com/android/server/permission/access/permission/PermissionService.kt
+@@ -100,6 +100,8 @@ import com.android.server.pm.permission.LegacyPermissionState
+ import com.android.server.pm.permission.Permission as LegacyPermission2
+ import com.android.server.pm.permission.PermissionManagerServiceInterface
+ import com.android.server.pm.permission.PermissionManagerServiceInternal
++import com.android.server.pm.permission.SpecialRuntimePermUtils
++import com.android.server.pm.permission.SpecialRuntimePermUtils.isSpecialRuntimePermission
+ import com.android.server.pm.pkg.AndroidPackage
+ import com.android.server.pm.pkg.PackageState
+ import java.io.FileDescriptor
+@@ -950,27 +952,41 @@ class PermissionService(private val service: AccessCheckingService) :
+                     permission.isDevelopment || permission.isRuntime -> {
+                         if (
+                             permissionState ==
+-                                PackageInstaller.SessionParams.PERMISSION_STATE_GRANTED
++                                PackageInstaller.SessionParams.PERMISSION_STATE_GRANTED ||
++                            permissionState ==
++                                PackageInstaller.SessionParams.PERMISSION_STATE_DENIED
+                         ) {
+                             setRuntimePermissionGranted(
+                                 packageState,
+                                 userId,
+                                 permissionName,
+                                 VirtualDeviceManager.PERSISTENT_DEVICE_ID_DEFAULT,
+-                                isGranted = true,
++                                isGranted = permissionState == PackageInstaller.SessionParams.PERMISSION_STATE_GRANTED,
+                                 canManageRolePermission = false,
+                                 overridePolicyFixed = false,
+                                 reportError = false,
+                                 "setRequestedPermissionStates",
+                             )
++
++                            var extraFlagMask = 0
++                            var extraFlags = 0
++                            if (permissionName == android.Manifest.permission.INTERNET) {
++                                // INTERNET permission is never set automatically pre-install
++                                // and PackageHooks checks USER_SET flag when overriding permission
++                                // state
++                                extraFlagMask = PackageManager.FLAG_PERMISSION_USER_SET
++                                extraFlags = PackageManager.FLAG_PERMISSION_USER_SET
++                            }
++
+                             updatePermissionFlags(
+                                 packageState.appId,
+                                 userId,
+                                 permissionName,
+                                 VirtualDeviceManager.PERSISTENT_DEVICE_ID_DEFAULT,
+                                 PackageManager.FLAG_PERMISSION_REVIEW_REQUIRED or
++                                    extraFlagMask or
+                                     PackageManager.FLAG_PERMISSION_REVOKED_COMPAT,
+-                                0,
++                                extraFlags,
+                                 canUpdateSystemFlags = false,
+                                 reportErrorForUnknownPermission = false,
+                                 isPermissionRequested = true,
+@@ -1028,7 +1044,8 @@ class PermissionService(private val service: AccessCheckingService) :
+                 }
+             }
+             permission.isRuntime -> {
+-                if (androidPackage.targetSdkVersion < Build.VERSION_CODES.M) {
++                if (androidPackage.targetSdkVersion < Build.VERSION_CODES.M
++                        && !isSpecialRuntimePermission(permissionName)) {
+                     // If a permission review is required for legacy apps we represent
+                     // their permissions as always granted
+                     return
+@@ -2522,7 +2539,17 @@ class PermissionService(private val service: AccessCheckingService) :
+                 params.allowlistedRestrictedPermissions,
+                 userId,
+             )
+-            setRequestedPermissionStates(packageState, userId, params.permissionStates)
++            val permissionStates = ArrayMap(params.permissionStates)
++            if (params.isNewlyInstalledInUserId(userId)) {
++                SpecialRuntimePermUtils.getAll().forEach { perm ->
++                    if (!permissionStates.contains(perm)) {
++                        if (SpecialRuntimePermUtils.shouldAutoGrant(context, androidPackage.packageName, userId, perm)) {
++                            permissionStates.set(perm, PackageInstaller.SessionParams.PERMISSION_STATE_GRANTED)
++                        }
++                    }
++                }
++            }
++            setRequestedPermissionStates(packageState, userId, permissionStates)
+         }
+     }
+ 
+-- 
+2.55.0
+

@@ -1,0 +1,27 @@
+From 74f069e5073b5fb5d6a01d05a3cdfb715c336c5e Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Wed, 8 Oct 2025 13:40:18 +0300
+Subject: [PATCH 094/115] gmscompat: add stub for TelephonyManager.getImei()
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ telephony/java/android/telephony/TelephonyManager.java | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/telephony/java/android/telephony/TelephonyManager.java b/telephony/java/android/telephony/TelephonyManager.java
+index c633039da50d..02d926701abf 100644
+--- a/telephony/java/android/telephony/TelephonyManager.java
++++ b/telephony/java/android/telephony/TelephonyManager.java
+@@ -2439,6 +2439,9 @@ public class TelephonyManager {
+ 
+         try {
+             return telephony.getImeiForSlot(slotIndex, getOpPackageName(), getAttributionTag());
++        } catch (SecurityException se) {
++            GmsCompat.catchOrRethrow(se);
++            return null;
+         } catch (RemoteException ex) {
+             return null;
+         } catch (NullPointerException ex) {
+-- 
+2.55.0
+

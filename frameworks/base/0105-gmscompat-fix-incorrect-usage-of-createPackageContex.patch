@@ -1,0 +1,35 @@
+From f11c308779b4a3d51e19ce991b6ad824827c1196 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sat, 10 Jan 2026 01:13:31 +0000
+Subject: [PATCH 105/115] gmscompat: fix incorrect usage of
+ createPackageContext()
+
+The second argument of (String, int) overload is a flags integer.
+
+userId can by passed by using the (String, int, UserHandle) overload, but that's not needed in this
+case since the default userId is the app context userId.
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ .../gmscompat/fileservice/GmsCoreFileServerClientHooks.java    | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/core/java/com/android/internal/gmscompat/fileservice/GmsCoreFileServerClientHooks.java b/core/java/com/android/internal/gmscompat/fileservice/GmsCoreFileServerClientHooks.java
+index 55e160a29cbe..177ff3995eda 100644
+--- a/core/java/com/android/internal/gmscompat/fileservice/GmsCoreFileServerClientHooks.java
++++ b/core/java/com/android/internal/gmscompat/fileservice/GmsCoreFileServerClientHooks.java
+@@ -40,10 +40,9 @@ public class GmsCoreFileServerClientHooks {
+     }
+ 
+     public static void init() {
+-        int userId = GmsCompat.appContext().getUserId();
+         Context context;
+         try {
+-            context = GmsCompat.appContext().createPackageContext(PackageId.GMS_CORE_NAME, userId);
++            context = GmsCompat.appContext().createPackageContext(PackageId.GMS_CORE_NAME, 0);
+         } catch (PackageManager.NameNotFoundException e) {
+             throw new IllegalStateException(e);
+         }
+-- 
+2.55.0
+

@@ -1,0 +1,41 @@
+From df210e85126a9c01b1c0a23a22cdd98253a101c2 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Tue, 16 May 2023 13:26:43 +0300
+Subject: [PATCH 007/115] add LongArray.addAll(long[]) method
+
+Signed-off-by: Omansh Krishn <omansh@duck.com>
+---
+ core/java/android/util/LongArray.java | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/core/java/android/util/LongArray.java b/core/java/android/util/LongArray.java
+index 4c7ef08ddfcb..703a424c2a23 100644
+--- a/core/java/android/util/LongArray.java
++++ b/core/java/android/util/LongArray.java
+@@ -119,6 +119,14 @@ public class LongArray implements Cloneable {
+         mValues[index] = value;
+     }
+ 
++    public void addAll(long[] arr) {
++        final int len = arr.length;
++        ensureCapacity(len);
++
++        System.arraycopy(arr, 0, mValues, mSize, len);
++        mSize += len;
++    }
++
+     /**
+      * Adds the values in the specified array to this array.
+      */
+@@ -133,7 +141,7 @@ public class LongArray implements Cloneable {
+     /**
+      * Ensures capacity to append at least <code>count</code> values.
+      */
+-    private void ensureCapacity(int count) {
++    public void ensureCapacity(int count) {
+         final int currentSize = mSize;
+         final int minCapacity = currentSize + count;
+         if (minCapacity >= mValues.length) {
+-- 
+2.55.0
+
