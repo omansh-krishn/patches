@@ -1,4 +1,4 @@
-From b42e4de3064ed5a81c3833deee21af890a9eccd5 Mon Sep 17 00:00:00 2001
+From a43959426425c375ff358923363493c071d663ff Mon Sep 17 00:00:00 2001
 From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
 Date: Sun, 12 Feb 2023 19:43:44 +0200
 Subject: [PATCH 03/12] add base class for ListPreference controllers

@@ -1,4 +1,4 @@
-From fcdd5c098ac486a83ce5d56cee515bbd32cd27e6 Mon Sep 17 00:00:00 2001
+From f9adfaa3f69904a283ecd1d9340619e08e5d1353 Mon Sep 17 00:00:00 2001
 From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
 Date: Sun, 12 Feb 2023 20:21:09 +0200
 Subject: [PATCH 01/12] add a separate file for non-AOSP strings

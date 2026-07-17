@@ -1,4 +1,4 @@
-From d2450162826597eb1b113f01118690b9d3dd0cbe Mon Sep 17 00:00:00 2001
+From 8ccc9a1b6902d4d0396b5b7e35318d0cd1a26d24 Mon Sep 17 00:00:00 2001
 From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
 Date: Sat, 25 Jan 2025 13:25:51 +0200
 Subject: [PATCH 11/12] add per-app Play Integrity API settings
@@ -16,11 +16,11 @@ Signed-off-by: Omansh Krishn <omansh@duck.com>
  create mode 100644 src/com/android/settings/applications/AppManagePlayIntegrityApi.kt
 
 diff --git a/AndroidManifest.xml b/AndroidManifest.xml
-index 1cefe2e0f9b..f002d5e75e1 100644
+index 7a7808fbccd..5ac2907b227 100644
 --- a/AndroidManifest.xml
 +++ b/AndroidManifest.xml
-@@ -6293,5 +6293,22 @@
-                        android:value="com.infinity.settings.display.refreshrate.ScreenRefreshRateFragment"/>
+@@ -6081,5 +6081,22 @@
+                 android:value="true" />
          </activity>
  
 +
@@ -65,10 +65,10 @@ index 5c376975b4a..24687a1e688 100644
 +
  </resources>
 diff --git a/src/com/android/settings/Settings.java b/src/com/android/settings/Settings.java
-index 3ce559c4665..04bfedbb515 100644
+index b83d4e77137..d5631006928 100644
 --- a/src/com/android/settings/Settings.java
 +++ b/src/com/android/settings/Settings.java
-@@ -630,6 +630,9 @@ public class Settings extends SettingsActivity {
+@@ -629,6 +629,9 @@ public class Settings extends SettingsActivity {
      public static class ContentProtectionSettingsActivity extends SettingsActivity { /* empty */ }
      public static class MagnificationActivity extends SettingsActivity { /* empty */ }
      public static class FlashNotificationsActivity extends SettingsActivity { /* empty */ }
@@ -223,10 +223,10 @@ index 00000000000..788272fcd37
 +    override fun getMetricsCategory(): Int = METRICS_CATEGORY_UNKNOWN
 +}
 diff --git a/src/com/android/settings/core/gateway/SettingsGateway.java b/src/com/android/settings/core/gateway/SettingsGateway.java
-index eb321b3c092..aae9ce140e2 100644
+index 4abbe76338b..4e40d7c0877 100644
 --- a/src/com/android/settings/core/gateway/SettingsGateway.java
 +++ b/src/com/android/settings/core/gateway/SettingsGateway.java
-@@ -239,6 +239,7 @@ public class SettingsGateway {
+@@ -230,6 +230,7 @@ public class SettingsGateway {
       * security exception if the fragment it needs to display is not in this list.
       */
      public static final String[] ENTRY_FRAGMENTS = {

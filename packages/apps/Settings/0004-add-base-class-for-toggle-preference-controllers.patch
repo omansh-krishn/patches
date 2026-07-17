@@ -1,4 +1,4 @@
-From 6fa6116e1e73f5553d62a0576efe106f7de193d7 Mon Sep 17 00:00:00 2001
+From 900dbe6f16a79d22947831e6d51f379826812a7d Mon Sep 17 00:00:00 2001
 From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
 Date: Tue, 14 Feb 2023 08:45:56 +0200
 Subject: [PATCH 04/12] add base class for toggle preference controllers

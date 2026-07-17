@@ -1,4 +1,4 @@
-From 5bd7ee7a10d6cf1e6228a679584a419f18fecaf9 Mon Sep 17 00:00:00 2001
+From 605c9e69077ee4de0e53ed746c8e991d854fdb79 Mon Sep 17 00:00:00 2001
 From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
 Date: Sun, 12 Feb 2023 19:44:07 +0200
 Subject: [PATCH 05/12] add base classes for {Bool,Int}Setting preference
@@ -24,7 +24,7 @@ Signed-off-by: Omansh Krishn <omansh@duck.com>
  create mode 100644 src/com/android/settings/ext/IntSettingPrefController.java
 
 diff --git a/res/values/attrs.xml b/res/values/attrs.xml
-index 8c0546c0add..db0985f0cc5 100644
+index c5cb82de15f..589d7a3d303 100644
 --- a/res/values/attrs.xml
 +++ b/res/values/attrs.xml
 @@ -66,6 +66,8 @@

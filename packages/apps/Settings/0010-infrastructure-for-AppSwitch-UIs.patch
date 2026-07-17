@@ -1,4 +1,4 @@
-From 39864bb9e726640e232f4594d3f4a9c3156cadb4 Mon Sep 17 00:00:00 2001
+From e0202b1c5c8303898e5370aea3fbc3d18462df5e Mon Sep 17 00:00:00 2001
 From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
 Date: Wed, 15 Nov 2023 13:44:23 +0200
 Subject: [PATCH 10/12] infrastructure for AppSwitch UIs

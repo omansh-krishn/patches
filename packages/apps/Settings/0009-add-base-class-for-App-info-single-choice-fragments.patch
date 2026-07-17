@@ -1,4 +1,4 @@
-From df5807e5ec30e8992fe7031aa9c1e3e5743160fd Mon Sep 17 00:00:00 2001
+From 753b4d7b581821372c6629a530f3d505d497a71c Mon Sep 17 00:00:00 2001
 From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
 Date: Wed, 15 Nov 2023 13:44:08 +0200
 Subject: [PATCH 09/12] add base class for App info single-choice fragments

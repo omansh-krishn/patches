@@ -1,4 +1,4 @@
-From 1a9fc14ddd612b3fe90b038d3dd81875c2fe448a Mon Sep 17 00:00:00 2001
+From 6a16d7c00602f5e0cfb29a8056b1ea7a0b43aeb2 Mon Sep 17 00:00:00 2001
 From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
 Date: Fri, 21 Jan 2022 22:05:44 +0200
 Subject: [PATCH 06/12] add dynamic link to sandboxed Google Play settings
@@ -23,10 +23,10 @@ index f249f7fa627..8050dffbc4b 100644
 +    <string name="sandboxed_google_play_work_profile">Sandboxed Google Play (work profile)</string>
  </resources>
 diff --git a/res/xml/apps.xml b/res/xml/apps.xml
-index af8b695e3b7..a519417f3cb 100644
+index b6874973b22..8233a1f8a72 100644
 --- a/res/xml/apps.xml
 +++ b/res/xml/apps.xml
-@@ -145,4 +145,17 @@
+@@ -134,4 +134,17 @@
          </Preference>
      </PreferenceCategory>
  
